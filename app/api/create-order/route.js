@@ -10,6 +10,11 @@ import { NextResponse } from 'next/server';
 import { cookies } from 'next/headers';
 import woocommerceApi from '@/lib/woocommerce';
 import { verifyAppToken } from '@/lib/auth';
+import { normalizeSaPhone, isValidSaPhone } from '@/lib/normalizeSaPhone';
+import { normalizeShortNationalAddress, isValidShortNationalAddress } from '@/lib/shortNationalAddress';
+import { createGuestTrackToken, GUEST_TOKEN_META_KEY } from '@/lib/guestOrderToken';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 const sanitize = (str) => String(str ?? '').trim().replace(/<[^>]*>/g, '').slice(0, 500);
 const round2 = (n) => Math.round(n * 100) / 100;
@@ -293,27 +298,67 @@ export async function POST(req) {
     const address  = sanitize(body.address);
     const city     = sanitize(body.city);
     const state    = sanitize(body.state);
-    const postcode = sanitize(body.postcode);
-    const phone    = sanitize(body.phone);
     const country  = 'SA';
     const couponCode = body.coupon_code ? sanitize(body.coupon_code).slice(0, 50) : null;
     const isCard = body.payment_method === 'card';
 
-    if (!phone || !address || !city || !postcode) {
+    // الجوال: نطبّعه ونتحقق منه هنا — ما نثق بتحقق الواجهة
+    const phone = normalizeSaPhone(body.phone);
+    if (!isValidSaPhone(phone)) {
+      return NextResponse.json(
+        { error: 'رقم الجوال غير صحيح — يبدأ بـ 05 ويتكوّن من 10 أرقام' },
+        { status: 400 }
+      );
+    }
+
+    // العنوان الوطني المختصر: نفس التحقق اللي في api/account/update-address
+    const postcode = normalizeShortNationalAddress(body.postcode);
+    if (!isValidShortNationalAddress(postcode)) {
+      return NextResponse.json(
+        { error: 'العنوان الوطني المختصر يجب أن يكون 4 أحرف إنجليزية ثم 4 أرقام (مثل ABCD1234)' },
+        { status: 400 }
+      );
+    }
+
+    if (!address || !city) {
       return NextResponse.json({ error: 'أكمل بيانات العنوان' }, { status: 400 });
     }
 
-    // ─── المستخدم ───
+    // ─── المستخدم: مسجّل أو زائر ───
     const cookieStore = await cookies();
     const token = cookieStore.get('token')?.value;
-    if (!token) return NextResponse.json({ error: 'المستخدم غير مسجل الدخول' }, { status: 401 });
+    const payload = token ? await verifyAppToken(token) : null;
 
-    const payload = await verifyAppToken(token);
-    if (!payload) return NextResponse.json({ error: 'توكن غير صالح' }, { status: 401 });
+    let customer_id;
+    let customerFirstName;
+    let customerLastName;
+    let customerEmail;
+    let guestToken = null;
 
-    // نفس ترتيب api/my-orders عشان الطلب يظهر في "طلباتي"
-    const customer_id = payload.customer_id || payload?.data?.user?.id || payload.customerId || payload.id || 0;
-    const customerName = payload.displayName || payload.name || 'عميل';
+    if (payload) {
+      // ─── مسجّل: نفس السلوك السابق بالحرف، وأي هوية في الجسم تُتجاهل ───
+      // نفس ترتيب api/my-orders عشان الطلب يظهر في "طلباتي"
+      customer_id       = payload.customer_id || payload?.data?.user?.id || payload.customerId || payload.id || 0;
+      customerFirstName = payload.displayName || payload.name || 'عميل';
+      customerLastName  = '';
+      customerEmail     = payload.email || '';
+    } else {
+      // ─── زائر: الاسم إلزامي، البريد اختياري، ولا بريد وهمي أبداً ───
+      customerFirstName = sanitize(body.first_name).slice(0, 100);
+      customerLastName  = sanitize(body.last_name).slice(0, 100);
+
+      if (!customerFirstName || !customerLastName) {
+        return NextResponse.json({ error: 'أدخل الاسم الأول والأخير' }, { status: 400 });
+      }
+
+      customerEmail = sanitize(body.email).slice(0, 200);
+      if (customerEmail && !EMAIL_RE.test(customerEmail)) {
+        return NextResponse.json({ error: 'البريد الإلكتروني غير صحيح' }, { status: 400 });
+      }
+
+      customer_id = 0; // طلب زائر في ووكومرس
+      guestToken  = createGuestTrackToken();
+    }
 
     // ─── الأسعار من السيرفر ───
     const { lineItems, subtotal } = await buildLineItems(cartItems);
@@ -328,9 +373,11 @@ export async function POST(req) {
       status:               isCard ? 'pending' : 'processing',
       customer_id,
       billing: {
-        first_name: customerName,
-        last_name:  '',
-        email:      payload.email || '',
+        first_name: customerFirstName,
+        last_name:  customerLastName,
+        // ووكومرس يرفض السلسلة الفارغة في البريد ('Invalid email address.')،
+        // فلو ما فيه بريد نحذف الحقل كلياً بدل ما نرسله فاضي — ولا بريد وهمي أبداً.
+        ...(customerEmail ? { email: customerEmail } : {}),
         phone,
         address_1:  address,
         city,
@@ -339,8 +386,8 @@ export async function POST(req) {
         country,
       },
       shipping: {
-        first_name: customerName,
-        last_name:  '',
+        first_name: customerFirstName,
+        last_name:  customerLastName,
         phone,
         address_1:  address,
         city,
@@ -366,6 +413,8 @@ export async function POST(req) {
       } : {}),
       // WooCommerce يتحقق من الكوبون (الانتهاء، حد الاستخدام، الحد الأدنى...) ويحسب الخصم
       ...(couponCode ? { coupon_lines: [{ code: couponCode }] } : {}),
+      // توكن تتبّع الزائر — ما له حساب يشوف طلبه منه، فنحفظه في الطلب
+      ...(guestToken ? { meta_data: [{ key: GUEST_TOKEN_META_KEY, value: guestToken }] } : {}),
     };
 
     let order;
@@ -394,6 +443,17 @@ export async function POST(req) {
       );
     }
 
+    // طلب زائر بدفع عند الاستلام — الفريق يأكّد الجوال قبل التجهيز.
+    // الحالة تبقى processing عشان إشعارات تطبيق ووكومرس توصل.
+    // فشل الملاحظة ما يأثر على الطلب.
+    if (guestToken && !isCard) {
+      await woocommerceApi
+        .post(`orders/${order.id}/notes`, {
+          note: 'زائر – دفع عند الاستلام – أكّد بالواتساب قبل التجهيز',
+        })
+        .catch((e) => console.error('Guest COD note failed:', e.response?.data || e.message));
+    }
+
     return NextResponse.json({
       success: true,
       order: {
@@ -409,6 +469,8 @@ export async function POST(req) {
             description: `طلب رقم ${order.number} — فرصتي`,
           }
         : null,
+      // للزائر فقط — ما له حساب يتابع منه
+      ...(guestToken ? { trackToken: guestToken } : {}),
     });
   } catch (error) {
     if (error instanceof OrderError) {

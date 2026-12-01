@@ -12,7 +12,7 @@ import {
   HiX,
 } from "react-icons/hi";
 
-import { useCart } from "@/app/context/CartContext";
+import { useCart, cartLineKey } from "@/app/context/CartContext";
 import "@/styles/components/Header.css";
 
 export default function Header({
@@ -74,7 +74,7 @@ export default function Header({
     >
       {items.map((item) => (
         <li
-          key={item.id}
+          key={cartLineKey(item)}
           style={{
             marginBottom: "5px",
           }}

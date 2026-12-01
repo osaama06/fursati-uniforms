@@ -1,6 +1,6 @@
 'use client';
 // app/checkout/result/PaymentResultClient.js
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { useCart } from '@/app/context/CartContext';
 import styles from '@/styles/pages/checkOut.module.css';
@@ -84,6 +84,11 @@ export default function PaymentResultClient() {
 
   const total = params.get('total');
 
+  // رابط تتبّع الزائر — من الرابط (الاستلام) أو من localStorage (البطاقة،
+  // لأن ميسر يرجّع العميل بلا التوكن)
+  const [trackUrl, setTrackUrl] = useState('');
+  const [copied, setCopied] = useState(false);
+
   // الطلب انعمل فعلاً (مدفوع أو استلام) → نفضّي السلة ونوجّهه لطلباته
   const moneyTaken = ['paid', 'review', 'confirming', 'cod'].includes(status);
 
@@ -94,6 +99,38 @@ export default function PaymentResultClient() {
       clearCart();
     }
   }, [moneyTaken, clearCart, order, total]);
+
+  useEffect(() => {
+    if (!moneyTaken || !order) return;
+
+    let token = params.get('t') || '';
+    if (!token) {
+      try {
+        const saved = JSON.parse(localStorage.getItem('fursati_guest_track') || 'null');
+        if (saved?.orderId === String(order)) token = saved.token || '';
+      } catch {}
+    }
+    if (!token) return; // مسجّل الدخول — يتابع من "طلباتي"
+
+    setTrackUrl(`${window.location.origin}/orders/track/${order}?t=${encodeURIComponent(token)}`);
+
+    // التوكن ينمسح من شريط العنوان — ما نخليه في سجل التصفح
+    try {
+      if (params.get('t')) {
+        const clean = new URL(window.location.href);
+        clean.searchParams.delete('t');
+        window.history.replaceState({}, '', clean.toString());
+      }
+    } catch {}
+  }, [moneyTaken, order, params]);
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(trackUrl);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {}
+  };
 
   return (
     <div dir="rtl" className={styles.checkoutPage} style={{ textAlign: 'center', padding: '80px 20px' }}>
@@ -115,14 +152,55 @@ export default function PaymentResultClient() {
         <p style={{ color: '#718096', fontSize: '0.9rem', marginBottom: '8px' }}>السبب: {translateReason(message)}</p>
       )}
 
+      {/* ─── رابط تتبّع الزائر ─── */}
+      {trackUrl && (
+        <div style={{
+          maxWidth: '560px', margin: '28px auto 0', textAlign: 'right',
+          background: '#f0f4ff', border: '1px solid #c3d4f7',
+          borderRadius: '14px', padding: '16px 18px',
+        }}>
+          <div style={{ fontWeight: 700, color: '#1B365D', marginBottom: '6px' }}>
+            🔗 رابط متابعة طلبك
+          </div>
+          <p style={{ margin: '0 0 12px', fontSize: '0.88rem', color: '#4a5568' }}>
+            احفظ هذا الرابط لمتابعة طلبك — ما عندك حساب، فهذا هو طريقك الوحيد للمتابعة.
+          </p>
+
+          <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+            <input
+              readOnly
+              value={trackUrl}
+              onFocus={(e) => e.target.select()}
+              dir="ltr"
+              style={{
+                flex: '1 1 260px', minWidth: 0, padding: '10px 12px',
+                border: '1px solid #cbd5e1', borderRadius: '10px',
+                fontSize: '0.8rem', background: '#fff', color: '#334155',
+              }}
+            />
+            <button
+              type="button"
+              onClick={handleCopy}
+              style={{
+                background: copied ? '#276749' : '#1B365D', color: '#fff',
+                border: 'none', borderRadius: '10px', padding: '10px 18px',
+                fontWeight: 700, cursor: 'pointer', fontSize: '0.88rem', whiteSpace: 'nowrap',
+              }}
+            >
+              {copied ? '✓ تم النسخ' : 'نسخ'}
+            </button>
+          </div>
+        </div>
+      )}
+
       <div style={{ display: 'flex', gap: '12px', justifyContent: 'center', marginTop: '28px', flexWrap: 'wrap' }}>
         {moneyTaken ? (
           <button
-            onClick={() => router.push('/orders?new=true')}
+            onClick={() => router.push(trackUrl ? trackUrl.replace(window.location.origin, '') : '/orders?new=true')}
             className={styles.checkoutButton}
             style={{ maxWidth: '220px' }}
           >
-            عرض طلباتي
+            {trackUrl ? 'تتبّع طلبي' : 'عرض طلباتي'}
           </button>
         ) : (
           <button

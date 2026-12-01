@@ -1,12 +1,16 @@
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 import { getCurrentUser } from '@/lib/server-auth';
-import { redirect } from 'next/navigation';
 import CheckoutClient from './CheckoutClient';
 
 export default async function CheckoutPage() {
+  // ما نحوّل لتسجيل الدخول — الزائر يشتري بعد. نمرّر أقل شي يحتاجه العميل،
+  // والهوية الحقيقية تنقرأ من التوكن في api/create-order على أي حال.
   const user = await getCurrentUser();
-  if (!user) redirect('/login?redirect=/checkout');
 
-  return <CheckoutClient user={user} />;
+  return (
+    <CheckoutClient
+      user={user ? { name: user.displayName || user.name || '' } : null}
+    />
+  );
 }

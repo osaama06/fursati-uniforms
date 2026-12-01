@@ -1,6 +1,6 @@
 'use client';
 
-import { useCart } from '../../context/CartContext';
+import { useCart, cartLineKey } from '../../context/CartContext';
 import Image from 'next/image';
 import Link from 'next/link';
 import ReusableButton from '../../_button/page';
@@ -36,9 +36,11 @@ const Cart = () => {
             );
             const productLink  = `/products/${finalSlug}`;
             const productImage = item.images?.[0]?.src || item.image || '/placeholder.jpg';
+            // نفس المنتج بمقاسين = سطرين، فالمفتاح لازم يميّزهم
+            const lineKey = cartLineKey(item);
 
             return (
-              <div key={item.id} className={styles.orderCard}>
+              <div key={lineKey} className={styles.orderCard}>
                 <div className={styles.imageContainer}>
                   <Link href={productLink}>
                     <Image
@@ -59,7 +61,7 @@ const Cart = () => {
                           ? item.categories.map((cat) => cat.name).join(', ')
                           : 'منتج'}
                       </span>
-                      <button onClick={() => removeFromCart(item.id)} className={styles.removeBtn}>✕</button>
+                      <button onClick={() => removeFromCart(lineKey)} className={styles.removeBtn}>✕</button>
                     </div>
 
                     <Link href={productLink} className={styles.productLink}>
@@ -71,9 +73,9 @@ const Cart = () => {
 
                   <div className={styles.quantityControls}>
                     <div className={styles.qtyBox}>
-                      <button onClick={() => decreaseQuantity(item.id)} className={styles.qtyBtn}>-</button>
+                      <button onClick={() => decreaseQuantity(lineKey)} className={styles.qtyBtn}>-</button>
                       <span style={{ width: '30px', textAlign: 'center', fontWeight: 'bold' }}>{item.quantity}</span>
-                      <button onClick={() => increaseQuantity(item.id)} className={styles.qtyBtn}>+</button>
+                      <button onClick={() => increaseQuantity(lineKey)} className={styles.qtyBtn}>+</button>
                     </div>
                   </div>
                 </div>

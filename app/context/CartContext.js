@@ -4,6 +4,21 @@ import { trackAddToCart } from '@/lib/analytics';
 
 const CartContext = createContext();
 
+/**
+ * مفتاح السطر في السلة — نفس المنتج بخيارات مختلفة = سطرين مستقلين.
+ * الإضافة تميّز بـ id + selectedAttributes + customFields، فلازم الحذف
+ * وتعديل الكمية يميّزون بنفس الشي، وإلا تعديل مقاس يأثر على مقاس ثاني.
+ *
+ * محسوبة لا مخزّنة: السلال الموجودة الحين في localStorage عند العملاء
+ * ما فيها أي حقل جديد، والحساب من الحقول القائمة يشتغل عليها بلا ترحيل.
+ */
+export const cartLineKey = (item) =>
+  [
+    item?.id,
+    JSON.stringify(item?.selectedAttributes || {}),
+    JSON.stringify(item?.customFields || {}),
+  ].join('|');
+
 export const CartProvider = ({ children }) => {
   const [cartItems, setCartItems] = useState([]);
 
@@ -47,21 +62,13 @@ export const CartProvider = ({ children }) => {
     };
 
     setCartItems((prev) => {
-      // نبحث عن نفس المنتج بنفس الخيارات تماماً
-      const existing = prev.find(
-        (item) =>
-          item.id === cartProduct.id &&
-          JSON.stringify(item.selectedAttributes) === JSON.stringify(cartProduct.selectedAttributes) &&
-          JSON.stringify(item.customFields) === JSON.stringify(cartProduct.customFields)
-      );
+      // نفس المنتج بنفس الخيارات تماماً → نزيد كميته بدل ما نضيف سطر جديد
+      const key = cartLineKey(cartProduct);
+      const exists = prev.some((item) => cartLineKey(item) === key);
 
-      if (existing) {
+      if (exists) {
         return prev.map((item) =>
-          item.id === existing.id &&
-          JSON.stringify(item.selectedAttributes) === JSON.stringify(existing.selectedAttributes) &&
-          JSON.stringify(item.customFields) === JSON.stringify(existing.customFields)
-            ? { ...item, quantity: item.quantity + 1 }
-            : item
+          cartLineKey(item) === key ? { ...item, quantity: item.quantity + 1 } : item
         );
       }
 
@@ -72,27 +79,26 @@ export const CartProvider = ({ children }) => {
     trackAddToCart(cartProduct);
   };
 
-  // إزالة منتج
-  const removeFromCart = (productId) => {
-    const updatedCart = cartItems.filter((item) => item.id !== productId);
-    setCartItems(updatedCart);
-    localStorage.setItem('cart', JSON.stringify(updatedCart));
+  // إزالة سطر — بمفتاح السطر لا بالـ id، عشان ما نحذف بقية المقاسات
+  // (الحفظ في localStorage يصير تلقائياً في الـ useEffect فوق)
+  const removeFromCart = (lineKey) => {
+    setCartItems((prev) => prev.filter((item) => cartLineKey(item) !== lineKey));
   };
 
   // زيادة الكمية
-  const increaseQuantity = (id) => {
+  const increaseQuantity = (lineKey) => {
     setCartItems((prev) =>
       prev.map((item) =>
-        item.id === id ? { ...item, quantity: item.quantity + 1 } : item
+        cartLineKey(item) === lineKey ? { ...item, quantity: item.quantity + 1 } : item
       )
     );
   };
 
   // تقليل الكمية
-  const decreaseQuantity = (id) => {
+  const decreaseQuantity = (lineKey) => {
     setCartItems((prev) =>
       prev.map((item) =>
-        item.id === id && item.quantity > 1
+        cartLineKey(item) === lineKey && item.quantity > 1
           ? { ...item, quantity: item.quantity - 1 }
           : item
       )

@@ -1,11 +1,15 @@
 'use client';
-import { useCart } from '../../context/CartContext';
+import { useCart, cartLineKey } from '../../context/CartContext';
 import { useState, useEffect, useRef } from 'react';
 import { trackBeginCheckout, savePendingOrder } from '@/lib/analytics';
 import { useRouter } from 'next/navigation';
 import toast from 'react-hot-toast';
 import styles from '@/styles/pages/checkOut.module.css';
 import { isValidShortNationalAddress, normalizeShortNationalAddress } from '@/lib/shortNationalAddress';
+import { normalizeSaPhone, isValidSaPhone } from '@/lib/normalizeSaPhone';
+import Link from 'next/link';
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // ─── Moyasar Form ────────────────────────────────────────────────────────────
 const MOYASAR_VERSION = '1.15.0';
@@ -38,17 +42,23 @@ function loadMoyasar() {
   return window.__moyasarLoading;
 }
 
-export default function CheckoutClient() {
+export default function CheckoutClient({ user = null }) {
   const { cartItems, clearCart } = useCart();
   const router = useRouter();
 
+  const isGuest = !user;
+
   const [form, setForm] = useState({
-    phone:    '',
-    address:  '',
-    city:     '',
-    state:    '',
-    postcode: '',
-    country:  'SA',
+    // للزائر فقط — المسجّل اسمه وبريده من التوكن
+    first_name: '',
+    last_name:  '',
+    email:      '',
+    phone:      '',
+    address:    '',
+    city:       '',
+    state:      '',
+    postcode:   '',
+    country:    'SA',
   });
 
   const [loadingAddress, setLoadingAddress] = useState(true);
@@ -73,8 +83,13 @@ export default function CheckoutClient() {
     trackBeginCheckout(cartItems);
   }, [cartItems]);
 
-  // جلب العنوان المحفوظ
+  // جلب العنوان المحفوظ — للمسجّل فقط، الزائر ما له عنوان محفوظ
   useEffect(() => {
+    if (isGuest) {
+      setLoadingAddress(false);
+      return;
+    }
+
     const fetchSavedAddress = async () => {
       try {
         const res = await fetch('/api/account/get-address');
@@ -98,7 +113,7 @@ export default function CheckoutClient() {
       }
     };
     fetchSavedAddress();
-  }, []);
+  }, [isGuest]);
 
   // تحميل مكتبة ميسر مسبقاً لما يختار البطاقة
   useEffect(() => {
@@ -206,7 +221,26 @@ export default function CheckoutClient() {
 
   const handleOrder = async (e) => {
     e.preventDefault();
-    if (!form.phone.trim()) { toast.error('أدخل رقم الجوال'); return; }
+
+    // الزائر: الاسم إلزامي والبريد اختياري
+    if (isGuest) {
+      if (!form.first_name.trim() || !form.last_name.trim()) {
+        toast.error('أدخل الاسم الأول والأخير');
+        return;
+      }
+      if (form.email.trim() && !EMAIL_RE.test(form.email.trim())) {
+        toast.error('البريد الإلكتروني غير صحيح');
+        return;
+      }
+    }
+
+    // الجوال: نطبّعه ونرسل الصيغة القانونية — للزائر والمسجّل
+    const normalizedPhone = normalizeSaPhone(form.phone);
+    if (!isValidSaPhone(normalizedPhone)) {
+      toast.error('رقم الجوال غير صحيح — يبدأ بـ 05 ويتكوّن من 10 أرقام');
+      return;
+    }
+    setForm((prev) => ({ ...prev, phone: normalizedPhone }));
 
     const normalizedPostcode = normalizeShortNationalAddress(form.postcode);
     if (!isValidShortNationalAddress(normalizedPostcode)) {
@@ -222,6 +256,7 @@ export default function CheckoutClient() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           ...form,
+          phone:    normalizedPhone,
           postcode: normalizedPostcode,
           cartItems,
           coupon_code:    appliedCoupon?.code || null,
@@ -237,6 +272,17 @@ export default function CheckoutClient() {
 
       // نحفظ قيمة الطلب عشان حدث الشراء بعد الرجوع من ميسر
       savePendingOrder(data.order.id, data.order.total, cartItems);
+
+      // الزائر: نحفظ توكن التتبّع عشان صفحة النتيجة تعرض الرابط.
+      // ميسر يرجّع العميل بلا التوكن، فمن هنا نقدر نقرأه بعد الرجوع.
+      if (data.trackToken) {
+        try {
+          localStorage.setItem(
+            'fursati_guest_track',
+            JSON.stringify({ orderId: String(data.order.id), token: data.trackToken })
+          );
+        } catch {}
+      }
 
       // ─── الدفع بالبطاقة: نعرض نموذج ميسر، والسلة تنمسح بعد نجاح الدفع ───
       if (paymentMethod === 'card') {
@@ -254,7 +300,10 @@ export default function CheckoutClient() {
 
       // ─── الدفع عند الاستلام → نفس صفحة النتيجة حقت البطاقة ───
       // السلة تنفضى في صفحة النتيجة (عشان ما تومض "سلتك فارغة" قبل الانتقال)
-      router.push(`/checkout/result?status=cod&order=${data.order.id}&total=${data.order.total}`);
+      const trackParam = data.trackToken ? `&t=${encodeURIComponent(data.trackToken)}` : '';
+      router.push(
+        `/checkout/result?status=cod&order=${data.order.id}&total=${data.order.total}${trackParam}`
+      );
     } catch (error) {
       toast.error('❌ خطأ: ' + error.message);
     } finally {
@@ -318,6 +367,30 @@ export default function CheckoutClient() {
     <div dir="rtl" className={styles.checkoutPage}>
       <h1 className={styles.checkoutHeading}>إتمام الشراء</h1>
 
+      {/* الزائر يكمل شراءه بلا حساب — وتسجيل الدخول اختياري */}
+      {isGuest && !pendingPayment && (
+        <div style={{
+          display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          gap: '12px', flexWrap: 'wrap',
+          background: '#f0f4ff', border: '1px solid #c3d4f7', borderRadius: '12px',
+          padding: '12px 16px', marginBottom: '1.5rem',
+        }}>
+          <span style={{ color: '#1e293b', fontSize: '0.95rem' }}>
+           لديك حساب ؟ سجل الدخول الان
+          </span>
+          <Link
+            href="/login?redirect=/checkout"
+            style={{
+              color: '#1B365D', fontWeight: 700, textDecoration: 'none',
+              border: '2px solid #1B365D', borderRadius: '10px',
+              padding: '7px 18px', fontSize: '0.9rem', whiteSpace: 'nowrap',
+            }}
+          >
+            تسجيل الدخول
+          </Link>
+        </div>
+      )}
+
       <div className={styles.checkoutContent}>
 
         {pendingPayment ? (
@@ -369,6 +442,33 @@ export default function CheckoutClient() {
             <h2 className={styles.sectionTitle}>📦 عنوان الشحن</h2>
             <form onSubmit={handleOrder}>
               <div className={styles.checkoutFormGrid}>
+
+                {/* الزائر فقط — المسجّل اسمه وبريده من حسابه */}
+                {isGuest && (
+                  <>
+                    <div className={styles.inputGroup}>
+                      <label htmlFor="first_name">الاسم الأول *</label>
+                      <input id="first_name" name="first_name" value={form.first_name}
+                        placeholder="محمد" onChange={handleChange}
+                        className={styles.checkoutInput} required />
+                    </div>
+
+                    <div className={styles.inputGroup}>
+                      <label htmlFor="last_name">اسم العائلة *</label>
+                      <input id="last_name" name="last_name" value={form.last_name}
+                        placeholder="العبدالله" onChange={handleChange}
+                        className={styles.checkoutInput} required />
+                    </div>
+
+                    <div className={styles.inputGroup}>
+                      <label htmlFor="email">البريد الإلكتروني (اختياري)</label>
+                      <input id="email" name="email" type="email" value={form.email}
+                        placeholder="name@example.com" onChange={handleChange}
+                        className={styles.checkoutInput}
+                        dir="ltr" style={{ textAlign: 'left' }} />
+                    </div>
+                  </>
+                )}
 
                 <div className={styles.inputGroup}>
                   <label htmlFor="phone">رقم الجوال *</label>
@@ -558,13 +658,13 @@ export default function CheckoutClient() {
           <h2 className={styles.sectionTitle}>🛒 ملخص الطلب ({cartItems.length})</h2>
 
           <div className={styles.cartItemsList}>
-            {cartItems.map((item, index) => {
+            {cartItems.map((item) => {
               const attributes   = item.selectedAttributes || {};
               const customFields = item.customFields || {};
               const hasAttributes   = Object.keys(attributes).length > 0;
               const hasCustomFields = Object.keys(customFields).length > 0;
               return (
-                <div key={`${item.id}-${index}`} className={styles.checkoutCartItem}>
+                <div key={cartLineKey(item)} className={styles.checkoutCartItem}>
                   <div className={styles.itemInfo}>
                     <span className={styles.itemName}>{item.name}</span>
                     <span className={styles.itemQty}>الكمية: {item.quantity}</span>
