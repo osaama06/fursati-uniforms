@@ -11,6 +11,7 @@ import ReviewForm from "@/app/_components/ReviewForm";
 import ProductSlider from "@/app/_components/ProductSlider/page";
 import toast from 'react-hot-toast';
 import { useWishlist } from '@/app/context/WishlistContext';
+import { isColorAttribute, getColorHex } from '@/lib/colorSwatches';
 import '@/styles/pages/ProductPage.css';
 
 // ─── Trust info shown next to the add-to-cart button ─────────────────────────
@@ -342,13 +343,8 @@ export default function ProductContent({ product, variations = [] }) {
             .filter(Boolean)
         );
 
-        // Detect if this attribute is a color attribute
-        const attrNameLower = String(attr.name || "").toLowerCase();
-        const isColor =
-          attrNameLower.includes("color") ||
-          attrNameLower.includes("colour") ||
-          attr.name === "اللون" ||
-          attrNameLower === "لون";
+        // خاصية اللون — مطابقة تامة للاسم أو الـ slug من قائمة ثابتة
+        const isColor = isColorAttribute(attr);
 
         return {
           key,
@@ -384,6 +380,59 @@ export default function ProductContent({ product, variations = [] }) {
       }) || null
     );
   }, [variationAttributes, variations, selectedAttributes]);
+
+  // ─── Color options meta: hex + صورة + التوفّر ─────────────────────────────
+  // التوفّر = فيه variation بهذا اللون، يطابق باقي الاختيارات الحالية، ومتوفر.
+  // (اليوم كل منتجات اللون محورها اللون وحده، لكن المنطق عام لو انضاف مقاس.)
+
+  const colorMeta = useMemo(() => {
+    const colorAttr = variationAttributes.find((a) => a.isColor);
+    if (!colorAttr) return null;
+
+    const otherAttrs = variationAttributes.filter((a) => a.key !== colorAttr.key);
+    const hasVariationData = (variations || []).length > 0;
+
+    const map = new Map();
+    for (const option of colorAttr.options) {
+      const matches = (variations || []).filter((variation) => {
+        const vColor = (variation.attributes || []).find((va) =>
+          attributeKeysMatch(colorAttr._productAttr, va)
+        );
+        if (!vColor?.option) return false;
+        if (normalizeText(vColor.option) !== normalizeText(option)) return false;
+
+        // لازم يطابق باقي الاختيارات المحددة حالياً
+        return otherAttrs.every((attrDef) => {
+          const chosen = selectedAttributes[attrDef.key];
+          if (!chosen) return true; // ما اختار بعد — ما نستبعد
+          const va = (variation.attributes || []).find((x) =>
+            attributeKeysMatch(attrDef._productAttr, x)
+          );
+          if (!va?.option) return true; // "Any"
+          return normalizeText(va.option) === normalizeText(chosen);
+        });
+      });
+
+      // ما نستخدم purchasable: أغلب الـ variations هنا بلا سعر مستقل فووكومرس
+      // يحطها purchasable=false، مع إنها تُباع فعلاً بسعر المنتج الأساسي
+      // (نفس ما يسويه api/create-order). المخزون هو المؤشر الصح.
+      const usable = matches.find((v) => v.stock_status !== 'outofstock');
+
+      map.set(option, {
+        hex: getColorHex(option),
+        // بلا بيانات variations (فشل جلب مثلاً) ما نشطّب كل الألوان
+        available: hasVariationData ? Boolean(usable) : true,
+        imageSrc: (usable || matches[0])?.image?.src || null,
+      });
+    }
+    return { key: colorAttr.key, map };
+  }, [variationAttributes, variations, selectedAttributes]);
+
+  // صور الألوان — نحمّلها مسبقاً بعد ما تخلص الصورة الرئيسية
+  const colorImageSrcs = useMemo(() => {
+    if (!colorMeta) return [];
+    return [...new Set([...colorMeta.map.values()].map((m) => m.imageSrc).filter(Boolean))];
+  }, [colorMeta]);
 
   // ─── Image list: prefer variation image when available ───────────────────
 
@@ -880,6 +929,35 @@ useEffect(() => {
 </div>
 </div>
 
+{/* صور الألوان — نفس width/sizes/quality حق الصورة الرئيسية عشان
+    رابط محسّن الصور يكون مطابقاً، فالضغط على لون يجي من كاش المتصفح.
+    يبدأ بعد onLoad حق الصورة الرئيسية، فما يأخّرها. */}
+{preloadGallery && colorImageSrcs.length > 1 && (
+  <div
+    aria-hidden="true"
+    style={{
+      position: "absolute",
+      width: "1px",
+      height: "1px",
+      overflow: "hidden",
+      opacity: 0,
+      pointerEvents: "none",
+    }}
+  >
+    {colorImageSrcs.map((src) => (
+      <Image
+        key={`c-${src}`}
+        src={src}
+        alt=""
+        width={600}
+        height={600}
+        sizes="(max-width: 767px) 100vw, (max-width: 1023px) 350px, 680px"
+        loading="eager"
+      />
+    ))}
+  </div>
+)}
+
 {preloadGallery && displayImages.length > 1 && (
   <div
     aria-hidden="true"
@@ -974,18 +1052,42 @@ useEffect(() => {
               </h3>
 
               {attr.isColor ? (
-                <div className="colorSwatches">
+                <div className="colorCircles">
                   {attr.options.map((option) => {
                     const isSelected = selectedAttributes[attr.key] === option;
+                    const meta = colorMeta?.map.get(option);
+                    const hex = meta?.hex ?? getColorHex(option);
+                    const available = meta ? meta.available : true;
+
+                    // لون ما نعرف كوده → حبة نصّية كما هي (fallback)
+                    if (!hex) {
+                      return (
+                        <button
+                          key={option}
+                          type="button"
+                          disabled={!available}
+                          onClick={() => handleAttributeChange(attr.key, option)}
+                          className={`colorSwatch ${isSelected ? 'selected' : ''} ${available ? '' : 'unavailable'}`}
+                          title={available ? option : `${option} — غير متوفر`}
+                        >
+                          {option}
+                        </button>
+                      );
+                    }
+
                     return (
                       <button
                         key={option}
                         type="button"
+                        disabled={!available}
                         onClick={() => handleAttributeChange(attr.key, option)}
-                        className={`colorSwatch ${isSelected ? 'selected' : ''}`}
-                        title={option}
+                        className={`colorCircle ${isSelected ? 'selected' : ''} ${available ? '' : 'unavailable'}`}
+                        title={available ? option : `${option} — غير متوفر`}
+                        aria-label={available ? option : `${option} — غير متوفر`}
+                        aria-pressed={isSelected}
                       >
-                        {option}
+                        <span className="colorCircleFill" style={{ backgroundColor: hex }} aria-hidden="true" />
+                        <span className="colorCircleName" aria-hidden="true">{option}</span>
                       </button>
                     );
                   })}

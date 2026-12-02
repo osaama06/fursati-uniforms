@@ -375,9 +375,79 @@
 
 /* Color Swatches */
 .colorSwatches { display: flex; flex-wrap: wrap; gap: 8px; }
-.colorSwatch { padding: 8px 16px; border: 2px solid #e2e8f0; border-radius: 24px; background: #fff; font-size: 13px; font-weight: 500; color: #334155; cursor: pointer; transition: all 0.2s cubic-bezier(0.4,0,0.2,1); white-space: nowrap; }
+.colorSwatch { display: inline-flex; align-items: center; gap: 7px; padding: 8px 16px; border: 2px solid #e2e8f0; border-radius: 24px; background: #fff; font-size: 13px; font-weight: 500; color: #334155; cursor: pointer; transition: all 0.2s cubic-bezier(0.4,0,0.2,1); white-space: nowrap; }
 .colorSwatch:hover { border-color: #1B365D; color: #1B365D; background: #f8fafc; }
 .colorSwatch.selected { border-color: #1B365D; background: #1B365D; color: #fff; box-shadow: 0 4px 12px rgba(27,54,93,0.25); transform: translateY(-1px); }
+.colorSwatch.unavailable { opacity: 0.4; cursor: not-allowed; text-decoration: line-through; }
+.colorSwatch.unavailable:hover { border-color: #e2e8f0; color: #334155; background: #fff; }
+
+/* ── دوائر الألوان ──
+   القطر 32px، ومنطقة اللمس 44px عبر padding شفاف (توصية الوصولية).
+   الحد 1px على الجميع عشان الأبيض والفاتح ما يذوبون في الخلفية. */
+.colorCircles { display: flex; flex-wrap: wrap; gap: 4px; }
+
+.colorCircle {
+  position: relative;
+  width: 44px; height: 44px;          /* منطقة اللمس */
+  padding: 0; border: 0; margin: 0;
+  background: none; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center;
+  border-radius: 50%;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.colorCircleFill {
+  width: 32px; height: 32px;          /* الدائرة المرئية */
+  border-radius: 50%;
+  border: 1px solid #d0d0d0;
+  box-sizing: border-box;
+  transition: transform 0.18s cubic-bezier(0.4,0,0.2,1);
+}
+
+.colorCircle:hover .colorCircleFill { transform: scale(1.06); }
+
+/* حلقة التحديد — بمسافة صغيرة حول الدائرة */
+.colorCircle.selected::after {
+  content: ''; position: absolute;
+  inset: 3px;                          /* الفراغ بين الدائرة والحلقة */
+  border-radius: 50%;
+  border: 2px solid #1B365D;
+  pointer-events: none;
+}
+
+/* غير المتوفر — باهت + خط مائل + غير قابل للاختيار */
+.colorCircle.unavailable { cursor: not-allowed; }
+.colorCircle.unavailable .colorCircleFill { opacity: 0.35; }
+.colorCircle.unavailable::before {
+  content: ''; position: absolute;
+  width: 32px; height: 1px;
+  background: #94a3b8;
+  transform: rotate(-45deg);
+  pointer-events: none;
+}
+.colorCircle.unavailable:hover .colorCircleFill { transform: none; }
+
+/* اسم اللون عند hover — كمبيوتر فقط */
+.colorCircleName {
+  position: absolute; bottom: calc(100% - 2px); left: 50%;
+  transform: translateX(-50%);
+  background: #1e293b; color: #fff;
+  font-size: 11px; font-weight: 500; line-height: 1;
+  padding: 5px 9px; border-radius: 6px;
+  white-space: nowrap; pointer-events: none;
+  opacity: 0; visibility: hidden;
+  transition: opacity 0.15s ease;
+  z-index: 5;
+}
+@media (hover: hover) and (pointer: fine) {
+  .colorCircle:hover .colorCircleName { opacity: 1; visibility: visible; }
+}
+
+/* الجوال: مساحة أوسع للالتفاف المرتب، وبلا تلميح */
+@media (max-width: 767px) {
+  .colorCircles { gap: 6px; }
+  .colorCircleName { display: none; }
+}
 
 /* =========================================
    IMAGE UPLOAD FIELD
