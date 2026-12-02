@@ -12,6 +12,7 @@ import ProductSlider from "@/app/_components/ProductSlider/page";
 import toast from 'react-hot-toast';
 import { useWishlist } from '@/app/context/WishlistContext';
 import { isColorAttribute, getColorHex } from '@/lib/colorSwatches';
+import { buildCartItem, calcExtraPrice, findMissingRequiredField } from '@/lib/buildCartItem';
 import '@/styles/pages/ProductPage.css';
 
 // ─── Trust info shown next to the add-to-cart button ─────────────────────────
@@ -267,27 +268,11 @@ export default function ProductContent({ product, variations = [] }) {
     }
   }, [product?.meta_data]);
 
-  const extraPrice = useMemo(() => {
-    return customFields.reduce((total, field) => {
-      const options = Array.isArray(field.field_options) ? field.field_options : [];
-      if (field.field_type === "radio") {
-        const selected = customFieldValues[field.field_key];
-        if (!selected) return total;
-        const match = options.find((opt) => opt.label === selected);
-        return total + (Number(match?.price) || 0);
-      }
-      if (field.field_type === "checkbox") {
-        const selected = customFieldValues[field.field_key];
-        if (!Array.isArray(selected) || selected.length === 0) return total;
-        const addedPrice = selected.reduce((sum, label) => {
-          const match = options.find((opt) => opt.label === label);
-          return sum + (Number(match?.price) || 0);
-        }, 0);
-        return total + addedPrice;
-      }
-      return total;
-    }, 0);
-  }, [customFields, customFieldValues]);
+  // نفس الحساب اللي تستخدمه نافذة الشراء السريع — مصدر واحد
+  const extraPrice = useMemo(
+    () => calcExtraPrice(customFields, customFieldValues),
+    [customFields, customFieldValues]
+  );
 
   // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -647,89 +632,19 @@ useEffect(() => {
         return;
       }
     }
-    for (const field of customFields) {
-      if (!field.field_required) continue;
-      const val = customFieldValues[field.field_key];
-      const isEmpty =
-        field.field_type === "image"
-          ? !val?.url
-          : field.field_type === "checkbox"
-          ? !Array.isArray(val) || val.length === 0
-          : field.field_type === "measurements"
-          ? !val || typeof val !== "object" ||
-            (field.field_inputs || []).some((inp) => !String(val[inp.key] || "").trim())
-          : !String(val || "").trim();
-      if (isEmpty) {
-        toast.error(`يرجى اختيار / تعبئة ${field.field_label}`);
-        return;
-      }
+    const missingField = findMissingRequiredField(customFields, customFieldValues);
+    if (missingField) {
+      toast.error(`يرجى اختيار / تعبئة ${missingField.field_label}`);
+      return;
     }
 
-    const customFieldsWithLabels = {};
-    customFields.forEach((field) => {
-      const value = customFieldValues[field.field_key];
-      const options = Array.isArray(field.field_options) ? field.field_options : [];
-
-      // ── image ──
-      if (field.field_type === "image") {
-        if (value?.url) {
-          customFieldsWithLabels[field.field_key] = {
-            label: field.field_label,
-            value: value.url,
-          };
-        }
-        return;
-      }
-
-      if (field.field_type === "checkbox") {
-        if (!Array.isArray(value) || value.length === 0) return;
-        const totalPrice = value.reduce((sum, label) => {
-          const match = options.find((opt) => opt.label === label);
-          return sum + (Number(match?.price) || 0);
-        }, 0);
-        customFieldsWithLabels[field.field_key] = {
-          label: field.field_label,
-          value: value.join(" / "),
-          price: totalPrice,
-        };
-        return;
-      }
-      if (field.field_type === "measurements") {
-        const val = customFieldValues[field.field_key];
-        if (val && typeof val === "object") {
-          const formatted = (field.field_inputs || [])
-            .map((inp) => `${inp.label}: ${val[inp.key] || 0} ${inp.unit || ""}`)
-            .join(" | ");
-          customFieldsWithLabels[field.field_key] = { label: field.field_label, value: formatted };
-        }
-        return;
-      }
-      if (value !== undefined && String(value).trim() !== "") {
-        const entry = { label: field.field_label, value: String(value) };
-        if (field.field_type === "radio") {
-          const match = options.find((opt) => (opt.label || opt) === value);
-          entry.price = Number(match?.price) || 0;
-        }
-        customFieldsWithLabels[field.field_key] = entry;
-      }
-    });
-
-    const cartImage = selectedVariation?.image?.src || product.images?.[0]?.src;
-
-    const itemPayload = {
-      id: selectedVariation?.id || product.id,
-      productId: product.id,
-      variationId: selectedVariation?.id || null,
-      name: product.name,
-      price: (
-        parseFloat(selectedVariation?.price || product.sale_price || product.price || 0) +
-        extraPrice
-      ).toFixed(2),
-      image: cartImage,
-      slug: product.slug,
+    const itemPayload = buildCartItem({
+      product,
+      selectedVariation,
       selectedAttributes,
-      customFields: customFieldsWithLabels,
-    };
+      customFields,
+      customFieldValues,
+    });
 
     for (let i = 0; i < quantity; i++) addToCart(itemPayload);
 
