@@ -495,14 +495,14 @@ export default function CheckoutClient({ user = null }) {
                     <div className={styles.inputGroup}>
                       <label htmlFor="first_name">الاسم الأول *</label>
                       <input id="first_name" name="first_name" value={form.first_name}
-                        placeholder="محمد" onChange={handleChange}
+                        placeholder="اكتب اسمك هنا" onChange={handleChange}
                         className={styles.checkoutInput} required />
                     </div>
 
                     <div className={styles.inputGroup}>
                       <label htmlFor="last_name">اسم العائلة *</label>
                       <input id="last_name" name="last_name" value={form.last_name}
-                        placeholder="العبدالله" onChange={handleChange}
+                        placeholder="اسمك الاخير" onChange={handleChange}
                         className={styles.checkoutInput} required />
                     </div>
 
