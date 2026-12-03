@@ -11,8 +11,15 @@ import ReviewForm from "@/app/_components/ReviewForm";
 import ProductSlider from "@/app/_components/ProductSlider/page";
 import toast from 'react-hot-toast';
 import { useWishlist } from '@/app/context/WishlistContext';
-import { isColorAttribute, getColorHex } from '@/lib/colorSwatches';
 import { buildCartItem, calcExtraPrice, findMissingRequiredField } from '@/lib/buildCartItem';
+import {
+  normalizeText,
+  attributeKeysMatch,
+  buildVariationAttributes,
+  findSelectedVariation,
+  buildAvailability,
+} from '@/lib/variationOptions';
+import ColorSwatches from '@/app/_components/ColorSwatches';
 import '@/styles/pages/ProductPage.css';
 
 // ─── Trust info shown next to the add-to-cart button ─────────────────────────
@@ -274,143 +281,40 @@ export default function ProductContent({ product, variations = [] }) {
     [customFields, customFieldValues]
   );
 
-  // ─── Helpers ────────────────────────────────────────────────────────────────
-
-  const normalizeText = (value = "") =>
-    String(value).trim().toLowerCase().replace(/\s+/g, "").replace(/[-_]/g, "");
-
-  const buildAttrKey = (attr = {}) => {
-    const slug = String(attr?.slug || "").trim();
-    const name = String(attr?.name || "").trim();
-    return slug || name;
-  };
-
-  const attributeKeysMatch = (productAttr = {}, variationAttr = {}) => {
-    const pSlug = String(productAttr?.slug || "").trim().toLowerCase();
-    const pName = String(productAttr?.name || "").trim().toLowerCase();
-    const vName = String(variationAttr?.name || "").trim().toLowerCase();
-    const vSlug = String(variationAttr?.slug || "").trim().toLowerCase();
-    if (!vName && !vSlug) return false;
-    if (pSlug && vSlug && pSlug === vSlug) return true;
-    if (pSlug && vName && pSlug === vName) return true;
-    if (pName && vName && pName === vName) return true;
-    if (pName && vSlug && pName === vSlug) return true;
-    const pSlugStripped = pSlug.replace(/^pa_/, "");
-    const vNameStripped = vName.replace(/^pa_/, "");
-    const vSlugStripped = vSlug.replace(/^pa_/, "");
-    if (pSlugStripped && vNameStripped && pSlugStripped === vNameStripped) return true;
-    if (pSlugStripped && vSlugStripped && pSlugStripped === vSlugStripped) return true;
-    return false;
-  };
-
-  const uniqueValues = (values = []) => {
-    const map = new Map();
-    values.forEach((value) => {
-      const clean = String(value || "").trim();
-      const normalized = normalizeText(clean);
-      if (clean && normalized && !map.has(normalized)) map.set(normalized, clean);
-    });
-    return Array.from(map.values());
-  };
-
   // ─── Variation Attributes (includes color if it's a variation) ───────────
+  // المنطق في lib/variationOptions — نفس المصدر اللي تستخدمه نافذة الشراء
+  // السريع عشان مفاتيح selectedAttributes تطلع متطابقة من المسارين.
 
-  const variationAttributes = useMemo(() => {
-    return (product?.attributes || [])
-      .filter((attr) => attr?.variation)
-      .map((attr) => {
-        const key = buildAttrKey(attr);
-        const fromProduct = Array.isArray(attr.options) ? attr.options : [];
-        const fromVariations = (variations || []).flatMap((v) =>
-          (v.attributes || [])
-            .filter((va) => attributeKeysMatch(attr, va))
-            .map((va) => String(va.option || "").trim())
-            .filter(Boolean)
-        );
-
-        // خاصية اللون — مطابقة تامة للاسم أو الـ slug من قائمة ثابتة
-        const isColor = isColorAttribute(attr);
-
-        return {
-          key,
-          name: String(attr.name || attr.slug || key).trim(),
-          options: uniqueValues([...fromProduct, ...fromVariations]),
-          isColor,
-          _productAttr: attr,
-        };
-      })
-      .filter((item) => item.options.length > 0);
-  }, [product?.attributes, variations]);
+  const variationAttributes = useMemo(
+    () => buildVariationAttributes(product, variations),
+    [product, variations]
+  );
 
   // ─── Selected Variation ──────────────────────────────────────────────────
 
-  const selectedVariation = useMemo(() => {
-    if (!variationAttributes.length) return null;
-    const hasMissingSelection = variationAttributes.some(
-      (attrDef) => !selectedAttributes[attrDef.key]
-    );
-    if (hasMissingSelection) return null;
-    return (
-      variations.find((variation) => {
-        return variationAttributes.every((attrDef) => {
-          const variationAttr = (variation.attributes || []).find((va) =>
-            attributeKeysMatch(attrDef._productAttr, va)
-          );
-          if (!variationAttr || !variationAttr.option) return true;
-          return (
-            normalizeText(variationAttr.option) ===
-            normalizeText(selectedAttributes[attrDef.key])
-          );
-        });
-      }) || null
-    );
-  }, [variationAttributes, variations, selectedAttributes]);
+  const selectedVariation = useMemo(
+    () => findSelectedVariation(variationAttributes, variations, selectedAttributes),
+    [variationAttributes, variations, selectedAttributes]
+  );
 
   // ─── Color options meta: hex + صورة + التوفّر ─────────────────────────────
   // التوفّر = فيه variation بهذا اللون، يطابق باقي الاختيارات الحالية، ومتوفر.
-  // (اليوم كل منتجات اللون محورها اللون وحده، لكن المنطق عام لو انضاف مقاس.)
 
   const colorMeta = useMemo(() => {
     const colorAttr = variationAttributes.find((a) => a.isColor);
     if (!colorAttr) return null;
 
-    const otherAttrs = variationAttributes.filter((a) => a.key !== colorAttr.key);
-    const hasVariationData = (variations || []).length > 0;
+    // strictMatch = سلوك الصفحة قبل الاستخراج بالحرف: variation بلا قيمة لون
+    // ما يُحسب توفّراً. (نافذة الشراء السريع تعامله كـ "أي لون" — وهو الأصح،
+    // لكن تغييره هنا تغيير سلوك في صفحة مختبَرة فنتركه لمراجعة منفصلة.)
+    const availability = buildAvailability({
+      variationAttributes,
+      variations,
+      selectedAttributes,
+      strictMatch: true,
+    });
 
-    const map = new Map();
-    for (const option of colorAttr.options) {
-      const matches = (variations || []).filter((variation) => {
-        const vColor = (variation.attributes || []).find((va) =>
-          attributeKeysMatch(colorAttr._productAttr, va)
-        );
-        if (!vColor?.option) return false;
-        if (normalizeText(vColor.option) !== normalizeText(option)) return false;
-
-        // لازم يطابق باقي الاختيارات المحددة حالياً
-        return otherAttrs.every((attrDef) => {
-          const chosen = selectedAttributes[attrDef.key];
-          if (!chosen) return true; // ما اختار بعد — ما نستبعد
-          const va = (variation.attributes || []).find((x) =>
-            attributeKeysMatch(attrDef._productAttr, x)
-          );
-          if (!va?.option) return true; // "Any"
-          return normalizeText(va.option) === normalizeText(chosen);
-        });
-      });
-
-      // ما نستخدم purchasable: أغلب الـ variations هنا بلا سعر مستقل فووكومرس
-      // يحطها purchasable=false، مع إنها تُباع فعلاً بسعر المنتج الأساسي
-      // (نفس ما يسويه api/create-order). المخزون هو المؤشر الصح.
-      const usable = matches.find((v) => v.stock_status !== 'outofstock');
-
-      map.set(option, {
-        hex: getColorHex(option),
-        // بلا بيانات variations (فشل جلب مثلاً) ما نشطّب كل الألوان
-        available: hasVariationData ? Boolean(usable) : true,
-        imageSrc: (usable || matches[0])?.image?.src || null,
-      });
-    }
-    return { key: colorAttr.key, map };
+    return { key: colorAttr.key, map: availability.get(colorAttr.key) || new Map() };
   }, [variationAttributes, variations, selectedAttributes]);
 
   // صور الألوان — نحمّلها مسبقاً بعد ما تخلص الصورة الرئيسية
@@ -967,46 +871,12 @@ useEffect(() => {
               </h3>
 
               {attr.isColor ? (
-                <div className="colorCircles">
-                  {attr.options.map((option) => {
-                    const isSelected = selectedAttributes[attr.key] === option;
-                    const meta = colorMeta?.map.get(option);
-                    const hex = meta?.hex ?? getColorHex(option);
-                    const available = meta ? meta.available : true;
-
-                    // لون ما نعرف كوده → حبة نصّية كما هي (fallback)
-                    if (!hex) {
-                      return (
-                        <button
-                          key={option}
-                          type="button"
-                          disabled={!available}
-                          onClick={() => handleAttributeChange(attr.key, option)}
-                          className={`colorSwatch ${isSelected ? 'selected' : ''} ${available ? '' : 'unavailable'}`}
-                          title={available ? option : `${option} — غير متوفر`}
-                        >
-                          {option}
-                        </button>
-                      );
-                    }
-
-                    return (
-                      <button
-                        key={option}
-                        type="button"
-                        disabled={!available}
-                        onClick={() => handleAttributeChange(attr.key, option)}
-                        className={`colorCircle ${isSelected ? 'selected' : ''} ${available ? '' : 'unavailable'}`}
-                        title={available ? option : `${option} — غير متوفر`}
-                        aria-label={available ? option : `${option} — غير متوفر`}
-                        aria-pressed={isSelected}
-                      >
-                        <span className="colorCircleFill" style={{ backgroundColor: hex }} aria-hidden="true" />
-                        <span className="colorCircleName" aria-hidden="true">{option}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+                <ColorSwatches
+                  attr={attr}
+                  selectedValue={selectedAttributes[attr.key]}
+                  meta={colorMeta?.map}
+                  onSelect={(option) => handleAttributeChange(attr.key, option)}
+                />
               ) : (
                 <div className="sizeGrid">
                   {attr.options.map((option) => (

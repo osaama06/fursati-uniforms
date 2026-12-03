@@ -65,6 +65,15 @@ export default function WhatsAppButton() {
           transform: scale(1);
         }
  
+        /* يختفي طالما فيه نافذة أو Drawer مفتوح — body.modal-open تضعها
+           useScrollLock ونافذة دليل المقاسات. في كل المقاسات. */
+        body.modal-open .whatsapp-fab {
+          opacity: 0;
+          visibility: hidden;
+          pointer-events: none;
+          transform: scale(0.8);
+        }
+
         .whatsapp-fab:hover {
           transform: scale(1.1);
           box-shadow: 0 6px 20px rgba(37, 211, 102, 0.6);

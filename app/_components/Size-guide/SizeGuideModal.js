@@ -12,6 +12,14 @@ export default function SizeGuideModal({ image, onClose }) {
     return () => window.removeEventListener("keydown", handler);
   }, [onClose]);
 
+  // إشارة «فيه نافذة مفتوحة» — يخفي زر الواتساب العائم.
+  // (هذي النافذة ما تستخدم useScrollLock، فنضع العلم وحده بلا قفل تمرير
+  //  حتى ما نغيّر سلوك التمرير الحالي لصفحة المنتج.)
+  useEffect(() => {
+    document.body.classList.add("modal-open");
+    return () => document.body.classList.remove("modal-open");
+  }, []);
+
   return (
     <div className="modal-overlay" onClick={onClose}>
       <div

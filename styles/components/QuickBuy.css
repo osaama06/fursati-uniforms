@@ -1,0 +1,481 @@
+/* =============================================================================
+   نافذة الشراء السريع
+   الجوال: bottom sheet بارتفاع المحتوى. الكمبيوتر: نافذة وسط الشاشة.
+   الحركة بـ transform و opacity فقط — ولا شي منها مع prefers-reduced-motion.
+   ========================================================================== */
+
+.qb-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(15, 23, 42, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  opacity: 1;
+  animation: qbFade 0.2s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.qb-overlay.closing {
+  opacity: 0;
+  transition: opacity 0.22s ease;
+  animation: none;
+}
+
+@keyframes qbFade {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+/* ─── الورقة ─────────────────────────────────────────────────────────────── */
+
+.qb-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 560px;
+  max-height: 85vh;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 20px 20px 0 0;
+  box-shadow: 0 -8px 40px rgba(15, 23, 42, 0.18);
+  transform: translateY(0);
+  animation: qbSlideUp 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+  will-change: transform;
+}
+
+.qb-sheet.closing {
+  transform: translateY(100%);
+  transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+  animation: none;
+}
+
+@keyframes qbSlideUp {
+  from { transform: translateY(100%); }
+  to   { transform: translateY(0); }
+}
+
+/* مقبض السحب */
+.qb-grab {
+  flex: none;
+  padding: 10px 0 2px;
+  display: flex;
+  justify-content: center;
+  touch-action: none;
+  cursor: grab;
+}
+
+.qb-grab-bar {
+  width: 44px;
+  height: 4px;
+  border-radius: 2px;
+  background: #e2e8f0;
+}
+
+/* زر الإغلاق — دائرة أعلى يسار الورقة */
+.qb-close {
+  position: absolute;
+  top: 14px;
+  left: 16px;
+  z-index: 2;
+  width: 44px;
+  height: 44px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: 50%;
+  background: #eef1f4;
+  color: #334155;
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+  transition: background 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.qb-close:hover { background: #e2e8f0; }
+
+/* ─── المحتوى ────────────────────────────────────────────────────────────── */
+
+.qb-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 4px 20px 8px;
+  text-align: right;
+}
+
+.qb-header {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  padding-left: 52px; /* فراغ زر الإغلاق */
+  margin-bottom: 22px;
+}
+
+.qb-thumb {
+  flex: none;
+  width: 96px;
+  height: 96px;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #f4f6f8;
+}
+
+.qb-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.qb-header-info {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.qb-name {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  font-weight: 600;
+  line-height: 1.5;
+  color: #111827;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.qb-price {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.qb-price-old {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 0.9rem;
+  color: #9aa0a6;
+  text-decoration: line-through;
+}
+
+.qb-price-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #1B365D;
+}
+
+.qb-price-old .sarsymbol-img { width: 14px; height: 14px; opacity: 0.6; }
+.qb-price-now .sarsymbol-img { width: 18px; height: 18px; }
+
+/* ─── صفوف الاختيار ──────────────────────────────────────────────────────── */
+
+.qb-row { margin-bottom: 22px; }
+
+.qb-row-title {
+  margin: 0 0 12px;
+  font-size: 1rem;
+  font-weight: 700;
+  color: #111827;
+}
+
+.qb-row-value { font-weight: 700; color: #111827; }
+
+.qb-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.qb-option {
+  position: relative;
+  min-width: 92px;
+  min-height: 52px;
+  padding: 8px 14px;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #fff;
+  color: #111827;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.15s ease, background 0.15s ease, color 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.qb-option:hover:not(.disabled):not(.selected) { border-color: #94a3b8; }
+
+.qb-option.selected {
+  background: #1a1a1a;
+  border-color: #1a1a1a;
+  color: #fff;
+}
+
+.qb-option-suffix { font-size: 0.85em; opacity: 0.75; }
+
+/* غير المتوفر — خط مائل من زاوية لزاوية، نفس شكل المرجع */
+.qb-option.struck,
+.qb-option.disabled {
+  color: #c0c6cc;
+  background: #fff;
+  border-color: #eef1f4;
+}
+
+.qb-option.struck::before,
+.qb-option.disabled::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    to top left,
+    transparent 49.4%,
+    #d7dbe0 49.4%,
+    #d7dbe0 50.6%,
+    transparent 50.6%
+  );
+}
+
+/* المشطوب يُضغط (يلغي الاختيار المتعارض)، وغير الموجود أصلاً لا */
+.qb-option.struck { cursor: pointer; }
+.qb-option.disabled { cursor: not-allowed; }
+
+/* دوائر الألوان: نفس .colorCircle من ProductPage.css — تباعد أوسع فقط،
+   والمشطوب هنا قابل للضغط فنلغي not-allowed */
+.qb-sheet .colorCircles { gap: 8px; }
+.qb-sheet .colorCircle.unavailable:not(:disabled) { cursor: pointer; }
+
+/* ─── ملاحظات وروابط ─────────────────────────────────────────────────────── */
+
+.qb-note {
+  margin: 0 0 18px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #fff7ed;
+  color: #9a3412;
+  font-size: 0.9rem;
+  line-height: 1.6;
+}
+
+.qb-rich-link {
+  display: inline-block;
+  margin-bottom: 18px;
+  font-size: 0.92rem;
+  color: #1B365D;
+  text-decoration: underline;
+}
+
+/* ─── التذييل الثابت ─────────────────────────────────────────────────────── */
+
+.qb-footer {
+  flex: none;
+  position: sticky;
+  bottom: 0;
+  padding: 12px 20px calc(10px + env(safe-area-inset-bottom));
+  background: #fff;
+  border-top: 1px solid #f1f5f9;
+}
+
+.qb-cta {
+  width: 100%;
+  min-height: 56px;
+  border: 0;
+  border-radius: 8px;
+  background: #1B365D;
+  color: #fff;
+  font-family: inherit;
+  font-size: 1.05rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.qb-cta:hover:not(:disabled) { opacity: 0.92; }
+
+.qb-cta:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.qb-details-link {
+  display: block;
+  padding: 14px 0 4px;
+  text-align: center;
+  font-size: 1rem;
+  color: #111827;
+  text-decoration: none;
+}
+
+.qb-details-link:hover { text-decoration: underline; }
+
+/* ─── التحميل ────────────────────────────────────────────────────────────── */
+
+.qb-skeleton { display: block; margin-bottom: 20px; }
+
+.qb-skeleton-title,
+.qb-skeleton-row {
+  display: block;
+  border-radius: 8px;
+  background: linear-gradient(90deg, #f1f5f9 25%, #e8edf2 37%, #f1f5f9 63%);
+  background-size: 400% 100%;
+  animation: qbShimmer 1.4s ease infinite;
+}
+
+.qb-skeleton-title { width: 120px; height: 18px; margin-bottom: 12px; }
+.qb-skeleton-row   { width: 100%;  height: 52px; margin-bottom: 22px; }
+
+@keyframes qbShimmer {
+  0%   { background-position: 100% 50%; }
+  100% { background-position: 0 50%; }
+}
+
+/* التحميل المسبق لصور الألوان — موجودة في الـ DOM وغير مرئية */
+.qb-preload {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ─── الكمبيوتر: Drawer جانبي بطول الشاشة ────────────────────────────────── */
+
+@media (min-width: 769px) {
+  /* الدرج يلتصق ببداية الصفحة — يمين في RTL */
+  .qb-overlay {
+    align-items: stretch;
+    justify-content: flex-start;
+    background: rgba(0, 0, 0, 0.75);
+    /* بلا -webkit- يدوياً: كتابتها معها تخلي المترجم يسقط القياسية ويبقي
+       المسبوقة وحدها، وكروم ما يطبّقها */
+    backdrop-filter: blur(5px);
+  }
+
+  .qb-sheet {
+    width: 400px;
+    max-width: 400px;
+    height: 100%;
+    max-height: none;
+    border-radius: 0;
+    box-shadow: -8px 0 40px rgba(15, 23, 42, 0.25);
+    animation: qbSlideIn 0.26s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  /* translateX فيزيائي ولا ينعكس مع RTL — 100% تخرجه لليمين */
+  @keyframes qbSlideIn {
+    from { transform: translateX(100%); }
+    to   { transform: translateX(0); }
+  }
+
+  .qb-sheet.closing {
+    transform: translateX(100%);
+    transition: transform 0.22s cubic-bezier(0.32, 0.72, 0, 1);
+  }
+
+  .qb-grab { display: none; }
+
+  .qb-body { padding: 0 0 8px; scrollbar-width: thin; }
+  .qb-body::-webkit-scrollbar { width: 6px; }
+  .qb-body::-webkit-scrollbar-thumb { background: #d7dbe0; border-radius: 3px; }
+  .qb-body::-webkit-scrollbar-thumb:hover { background: #c0c6cc; }
+
+  /* الصورة فوق، وتحتها الاسم فالسعر */
+  .qb-header {
+    display: block;
+    padding: 0;
+    margin-bottom: 14px;
+  }
+
+  /* المنتج كامل بلا قص على خلفية فاتحة، وبهوامش جانبية لا بعرض الدرج */
+  .qb-thumb {
+    width: auto;
+    height: 180px;
+    margin: 16px 24px 12px;
+    border-radius: 12px;
+    background: #f4f6f8;
+  }
+
+  .qb-thumb img { object-fit: contain; }
+
+  .qb-header-info,
+  .qb-body > .qb-row,
+  .qb-body > .qb-note,
+  .qb-body > .qb-rich-link,
+  .qb-body > .qb-skeleton { padding-inline: 24px; }
+
+  .qb-name { font-size: 1.1rem; margin-bottom: 6px; }
+
+  /* ─ إيقاع رأسي مضغوط: الهدف أن منتجاً بـ 18 لون + 6 مقاسات يظهر كاملاً
+       بلا تمرير على ارتفاع 800px. الدوائر تبقى 32px بمنطقة لمس 44px. ─ */
+  .qb-row { margin-bottom: 14px; }
+  .qb-row-title { margin-bottom: 8px; }
+  .qb-options { gap: 8px; }
+  .qb-option { min-width: 76px; min-height: 46px; }
+  .qb-sheet .colorCircles { gap: 6px; }
+
+  /* X فوق الصورة */
+  .qb-close {
+    top: 16px;
+    left: 16px;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.18);
+  }
+
+  .qb-close:hover { background: #fff; }
+
+  /* الزر والرابط مثبتان أسفل الدرج دائماً */
+  .qb-footer { padding: 12px 24px 16px; }
+  .qb-details-link { padding: 10px 0 2px; }
+}
+
+/* ─── شاشات صغيرة ────────────────────────────────────────────────────────── */
+
+@media (max-width: 380px) {
+  .qb-option { min-width: 78px; }
+  .qb-thumb { width: 80px; height: 80px; }
+}
+
+/* ─── احترام تقليل الحركة ────────────────────────────────────────────────── */
+
+@media (prefers-reduced-motion: reduce) {
+  .qb-overlay,
+  .qb-sheet,
+  .qb-overlay.closing,
+  .qb-sheet.closing {
+    animation: none !important;
+    transition: none !important;
+    transform: none !important;
+  }
+
+  .qb-skeleton-title,
+  .qb-skeleton-row { animation: none; }
+}
+
+/* ─── التوست ─────────────────────────────────────────────────────────────── */
+
+.qb-toast {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.qb-toast-link {
+  color: #1B365D;
+  font-weight: 700;
+  text-decoration: underline;
+  white-space: nowrap;
+}
