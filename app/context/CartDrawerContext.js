@@ -1,15 +1,8 @@
 'use client';
 
 // app/context/CartDrawerContext.js
-// ─────────────────────────────────────────────────────────────────────────────
-// السلة الجانبية — نسخة واحدة للتطبيق، بنفس بنية QuickBuyContext بالضبط:
-// portal واحد إلى body، قفل تمرير واحد (useScrollLock → body.modal-open يخفي
-// زر الواتساب)، وإدخال تاريخ وهمي عشان زر الرجوع يغلقها لا يطلع من الصفحة.
-//
-// التسليم من نافذة الشراء السريع: openCart({ reuseHistory: true }) — النافذة
-// تُغلق بـ closeForNavigation (تُبقي إدخالها) والسلة تتبنّى نفس الإدخال بدل
-// ما تدفع ثانياً، فيبقى إدخال واحد على المكدّس والرجوع يغلق السلة.
-// ─────────────────────────────────────────────────────────────────────────────
+// السلة الجانبية: portal واحد للتطبيق، وقفل تمرير أثناء فتحها.
+// عند التسليم من الشراء السريع تتبنّى السلة إدخال التاريخ الحالي.
 
 import { createContext, useContext, useState, useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
@@ -41,7 +34,6 @@ export function CartDrawerProvider({ children }) {
 
   useScrollLock(open);
 
-  // historyAction: 'back' يسحب الإدخال، 'consume' انسحب لحاله (popstate)
   const runClose = useCallback((historyAction) => {
     if (!openRef.current) return;
     openRef.current = false;
@@ -49,6 +41,13 @@ export function CartDrawerProvider({ children }) {
     if (historyPushed.current) {
       historyPushed.current = false;
       if (historyAction === 'back') window.history.back();
+    }
+
+    // عند الضغط على رابط، نغلق الدرج ونطلب فك قفل التمرير فورًا.
+    if (historyAction === 'keep') {
+      setOpen(false);
+      setClosing(false);
+      return;
     }
 
     setClosing(true);
@@ -63,11 +62,10 @@ export function CartDrawerProvider({ children }) {
 
   const closeCart = useCallback(() => runClose('back'), [runClose]);
 
-  // إغلاق مصاحب لانتقال بـ Link — بلا history.back() عشان ما يتسابق مع ملاحة
-  // الرابط ويرجّع المستخدم لصفحة فتح الدرج بدل الوجهة (/checkout مثلاً).
+  // الرابط يتولى الانتقال للوجهة.
   const closeForNavigation = useCallback(() => runClose('keep'), [runClose]);
 
-  // reuseHistory: تُفتح على إدخال موجود (تسليم من نافذة الشراء السريع)
+  // reuseHistory: تُفتح على إدخال موجود عند التسليم من الشراء السريع.
   const openCart = useCallback(({ reuseHistory = false } = {}) => {
     if (exitTimer.current) {
       clearTimeout(exitTimer.current);
@@ -80,7 +78,7 @@ export function CartDrawerProvider({ children }) {
 
     if (!historyPushed.current) {
       if (!reuseHistory) window.history.pushState({ cartDrawer: true }, '');
-      historyPushed.current = true; // نتبنّى الإدخال الموجود عند التسليم
+      historyPushed.current = true;
     }
   }, []);
 
