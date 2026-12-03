@@ -1,6 +1,7 @@
 'use client';
 import React, { useState, useEffect, useMemo } from "react";
 import { useCart } from "@/app/context/CartContext";
+import { useCartDrawer } from "@/app/context/CartDrawerContext";
 import { useReviews } from "@/app/hooks/reviews";
 import SizeGuideTrigger from "@/app/_components/Size-guide/SizeGuideTrigger";
 import Image from "next/image";
@@ -20,11 +21,8 @@ import {
   buildAvailability,
 } from '@/lib/variationOptions';
 import ColorSwatches from '@/app/_components/ColorSwatches';
+import { FREE_SHIPPING_THRESHOLD, SHIPPING_FEE } from '@/lib/shipping';
 import '@/styles/pages/ProductPage.css';
-
-// ─── Trust info shown next to the add-to-cart button ─────────────────────────
-const FREE_SHIPPING_THRESHOLD = 200;
-const SHIPPING_FEE = 23;
 
 // نفس الأيقونات والمسارات المستخدمة في الفوتر (app/_components/footer/page.js)
 const PAYMENT_ICONS = [
@@ -230,6 +228,7 @@ function CompleteTheLook({ items = [], currentPrice = 0, onAdd }) {
 
 export default function ProductContent({ product, variations = [] }) {
   const { addToCart } = useCart();
+  const { openCart } = useCartDrawer();
   const { addToWishlist, removeFromWishlist, isInWishlist, wishlistItems } = useWishlist();
   const [selectedImage, setSelectedImage] = useState(0);
   const [preloadGallery, setPreloadGallery] = useState(false);
@@ -552,18 +551,13 @@ useEffect(() => {
 
     for (let i = 0; i < quantity; i++) addToCart(itemPayload);
 
-    toast.success(`تمت إضافة ${quantity} قطعة إلى السلة`, {
-      style: { borderRadius: '10px', background: '#333', color: '#fff' },
-      iconTheme: { primary: '#fff', secondary: '#333' },
-    });
+    // بدل الـ toast: تنفتح السلة الجانبية
+    openCart();
   };
 
   const handleAddCrossSell = (itemPayload) => {
     addToCart(itemPayload);
-    toast.success(`تمت إضافة ${itemPayload.name} إلى السلة`, {
-      style: { borderRadius: '10px', background: '#333', color: '#fff' },
-      iconTheme: { primary: '#fff', secondary: '#333' },
-    });
+    openCart();
   };
 
   const handleQuantityChange = (change) => setQuantity(Math.max(1, quantity + change));

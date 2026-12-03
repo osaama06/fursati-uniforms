@@ -13,6 +13,7 @@ import { verifyAppToken } from '@/lib/auth';
 import { normalizeSaPhone, isValidSaPhone } from '@/lib/normalizeSaPhone';
 import { normalizeShortNationalAddress, isValidShortNationalAddress } from '@/lib/shortNationalAddress';
 import { createGuestTrackToken, GUEST_TOKEN_META_KEY } from '@/lib/guestOrderToken';
+import { FREE_SHIPPING_THRESHOLD, SHIPPING_FEE as SHIPPING_FLAT } from '@/lib/shipping';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -20,9 +21,7 @@ const sanitize = (str) => String(str ?? '').trim().replace(/<[^>]*>/g, '').slice
 const round2 = (n) => Math.round(n * 100) / 100;
 
 // ─── قواعد الشحن ─────────────────────────────────────────────────────────────
-const SHIPPING_FLAT = 23;
 const COD_FEE = 10; // رسوم الدفع عند الاستلام
-const FREE_SHIPPING_THRESHOLD = 200;
 
 // ─── حدود ─────────────────────────────────────────────────────────────────────
 const MAX_QTY_PER_LINE = 50;
@@ -300,6 +299,8 @@ export async function POST(req) {
     const state    = sanitize(body.state);
     const country  = 'SA';
     const couponCode = body.coupon_code ? sanitize(body.coupon_code).slice(0, 50) : null;
+    // ملاحظة العميل — sanitize يشيل الوسوم ويقصّها على 500 حرف أصلاً
+    const customerNote = body.customer_note ? sanitize(body.customer_note) : null;
     const isCard = body.payment_method === 'card';
 
     // الجوال: نطبّعه ونتحقق منه هنا — ما نثق بتحقق الواجهة
@@ -413,6 +414,8 @@ export async function POST(req) {
       } : {}),
       // WooCommerce يتحقق من الكوبون (الانتهاء، حد الاستخدام، الحد الأدنى...) ويحسب الخصم
       ...(couponCode ? { coupon_lines: [{ code: couponCode }] } : {}),
+      // ملاحظة العميل تظهر في الطلب داخل ووكومرس
+      ...(customerNote ? { customer_note: customerNote } : {}),
       // توكن تتبّع الزائر — ما له حساب يشوف طلبه منه، فنحفظه في الطلب
       ...(guestToken ? { meta_data: [{ key: GUEST_TOKEN_META_KEY, value: guestToken }] } : {}),
     };

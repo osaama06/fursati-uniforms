@@ -2,10 +2,9 @@
 import Image from "next/image";
 import { useState, useCallback, useMemo, memo } from "react";
 import { IoBagAddOutline } from "react-icons/io5";
-import toast from "react-hot-toast";
-import Link from "next/link";
 import { useCart } from '../context/CartContext';
 import { useQuickBuy } from '../context/QuickBuyContext';
+import { useCartDrawer } from '../context/CartDrawerContext';
 import { useRouter } from 'next/navigation';
 import { buildCartItem } from '@/lib/buildCartItem';
 import '@/styles/components/ProductCard.css';
@@ -14,6 +13,7 @@ const DynamicProductCard = memo(function DynamicProductCard({ product }) {
   const [added, setAdded] = useState(false);
   const { addToCart } = useCart();
   const { openQuickBuy } = useQuickBuy();
+  const { openCart } = useCartDrawer();
   const router = useRouter();
 
   // ─── هل فيه شي يُختار؟ ────────────────────────────────────────────────────
@@ -69,18 +69,9 @@ const DynamicProductCard = memo(function DynamicProductCard({ product }) {
     setAdded(true);
     setTimeout(() => setAdded(false), 2000);
 
-    toast.success(
-      (t) => (
-        <span className="qb-toast">
-          تمت الإضافة
-          <Link href="/cart" className="qb-toast-link" onClick={() => toast.dismiss(t.id)}>
-            عرض السلة
-          </Link>
-        </span>
-      ),
-      { duration: 4000 }
-    );
-  }, [hasAttributes, hasCustomFields, openQuickBuy, addToCart, product]);
+    // بدل الـ toast: تنفتح السلة الجانبية
+    openCart();
+  }, [hasAttributes, hasCustomFields, openQuickBuy, addToCart, openCart, product]);
 
   const handleCardClick = useCallback(() => {
     router.push(`/products/${productSlug}`);

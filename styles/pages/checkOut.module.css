@@ -14,7 +14,7 @@
 /* الحاوية الأساسية: Flexbox للجوال و Grid للكمبيوتر */
 .checkoutContent {
   display: flex;
-  flex-direction: column-reverse; /* ملخص الطلب يظهر فوق في الجوال لتذكير العميل بالسعر */
+  flex-direction: column; /* الجوال: العميل/الدفع ← الملخص ← زر الدفع */
   gap: 1.5rem;
 }
 
@@ -69,10 +69,10 @@
   margin-top: 2rem;
   width: 100%;
   padding: 1.1rem;
-  background: #00c2cb;
-  color: white;
+    background: #1a202c;
+    border-radius: 5px;
+    color: white;
   border: none;
-  border-radius: 15px;
   font-weight: bold;
   font-size: 1.1rem;
   cursor: pointer;
@@ -98,9 +98,20 @@
 .checkoutCartItem {
   display: flex;
   justify-content: space-between;
-  align-items: center;
+  align-items: flex-start;
+  gap: 8px;
   padding: 0.8rem 0;
   border-bottom: 1px solid #f7fafc;
+}
+
+.itemInfo {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.itemPrice {
+  flex: none;
+  white-space: nowrap;
 }
 
 .itemName {
@@ -142,23 +153,136 @@
   color: #00c2cb;
 }
 
+/* ─── صف الملخص المطوي (جوال فقط) ─── */
+.summaryToggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 2px 0;
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: right;
+}
+
+.summaryThumbs {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.summaryThumb {
+  width: 42px;
+  height: 42px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 2px solid #fff;
+  background: #f1f5f9;
+  margin-right: -12px; /* تراكب في RTL */
+  box-shadow: 0 1px 3px rgba(0,0,0,0.12);
+}
+.summaryThumb:first-child { margin-right: 0; }
+
+.summaryToggleLabel {
+  font-weight: 800;
+  font-size: 1rem;
+  color: #1a202c;
+  margin-right: 6px;
+}
+
+.summaryToggleCount {
+  font-size: 0.82rem;
+  color: #718096;
+}
+
+.summaryToggleTotal {
+  margin-right: auto; /* يدفع المبلغ والسهم لأقصى اليسار في RTL */
+  font-weight: 800;
+  font-size: 1.05rem;
+  color: #1a202c;
+}
+
+.summaryChevron {
+  flex: none;
+  font-size: 1.1rem;
+  color: #64748b;
+  transition: transform 0.2s ease;
+}
+.summaryChevron.open { transform: rotate(180deg); }
+
+/* عنوان الكمبيوتر — مخفي في الجوال */
+.summaryTitleDesktop { display: none; }
+
+/* جسم الملخص — مطوي في الجوال */
+.summaryBody { margin-top: 1rem; }
+.summaryCollapsed { display: none; }
+
+/* صورة المنتج وشارة الكمية في القائمة */
+.itemThumbWrap {
+  position: relative;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  margin-left: 10px;
+}
+
+.itemThumb {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: #f1f5f9;
+}
+
+.itemQtyBadge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  background: #1a202c;
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
 /* --- الشاشات الكبيرة (الكمبيوتر والتابلت بالعرض) --- */
 @media (min-width: 992px) {
   .checkoutContent {
     display: grid;
     grid-template-columns: 1.4fr 1fr;
-    flex-direction: row;
+    grid-template-areas:
+      "form    summary"
+      "button  summary";
+    align-items: start;
     gap: 2rem;
   }
+
+  .checkoutFormSection { grid-area: form; }
+  .payBtn { grid-area: button; margin-top: 1.5rem; }
 
   .checkoutFormGrid {
     grid-template-columns: 1fr 1fr; /* حقلين في السطر */
   }
 
   .checkoutCart {
+    grid-area: summary;
     position: sticky;
     top: 20px;
   }
+
+  /* الكمبيوتر: الملخص مفتوح دائماً، والصف المطوي مخفي */
+  .summaryToggle { display: none; }
+  .summaryTitleDesktop { display: block; }
+  .summaryBody { margin-top: 0; }
+  .summaryCollapsed { display: block; } /* يتجاوز الطيّ في الجوال */
 }
 .itemMeta {
   display: flex;

@@ -13,9 +13,9 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import toast from 'react-hot-toast';
 import { useCart } from '@/app/context/CartContext';
 import { useQuickBuy } from '@/app/context/QuickBuyContext';
+import { useCartDrawer } from '@/app/context/CartDrawerContext';
 import { buildCartItem, calcExtraPrice, findMissingRequiredField } from '@/lib/buildCartItem';
 import {
   buildVariationAttributes,
@@ -37,6 +37,7 @@ const THUMB_SIZE = 96;
 export default function QuickBuyModal({ product, closing, onClose }) {
   const { addToCart } = useCart();
   const { closeForNavigation } = useQuickBuy();
+  const { openCart } = useCartDrawer();
   const router = useRouter();
 
   const [variations, setVariations] = useState(() => variationsCache.get(product?.id) || []);
@@ -245,21 +246,16 @@ export default function QuickBuyModal({ product, closing, onClose }) {
       })
     );
 
-    requestClose();
-    toast.success(
-      (t) => (
-        <span className="qb-toast">
-          تمت الإضافة
-          <Link href="/cart" className="qb-toast-link" onClick={() => toast.dismiss(t.id)}>
-            عرض السلة
-          </Link>
-        </span>
-      ),
-      { duration: 4000 }
-    );
+    // تُغلق النافذة وتنفتح السلة بدل الـ toast. النافذة تُغلق بـ keep (تُبقي
+    // إدخال التاريخ) والسلة تتبنّاه، فيبقى إدخال واحد والرجوع يغلق السلة.
+    if (!closedRef.current) {
+      closedRef.current = true;
+      closeForNavigation();
+    }
+    openCart({ reuseHistory: true });
   }, [
     goToProduct, ctaDisabled, addToCart, product, selectedVariation, selectedAttributes,
-    customFields, customFieldValues, requestClose, handleNavigate, router, productHref,
+    customFields, customFieldValues, closeForNavigation, openCart, handleNavigate, router, productHref,
   ]);
 
   // ─── السحب للأسفل (الجوال) ─────────────────────────────────────────────────

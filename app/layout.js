@@ -1,5 +1,6 @@
 import { CartProvider } from "./context/CartContext";
 import { WishlistProvider } from "./context/WishlistContext";
+import { CartDrawerProvider } from "./context/CartDrawerContext";
 import { QuickBuyProvider } from "./context/QuickBuyContext";
 import { Toaster } from "react-hot-toast";
 import { Geist, Geist_Mono, Tajawal } from "next/font/google";
@@ -214,6 +215,7 @@ export default async function RootLayout({
       <body className={tajawal.className}>
         <CartProvider>
           <WishlistProvider>
+            <CartDrawerProvider>
             <QuickBuyProvider>
               <Header
                 categories={categories}
@@ -227,6 +229,7 @@ export default async function RootLayout({
 
               <Toaster position="top-center" />
             </QuickBuyProvider>
+            </CartDrawerProvider>
           </WishlistProvider>
         </CartProvider>
 

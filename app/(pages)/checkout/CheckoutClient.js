@@ -7,6 +7,8 @@ import toast from 'react-hot-toast';
 import styles from '@/styles/pages/checkOut.module.css';
 import { isValidShortNationalAddress, normalizeShortNationalAddress } from '@/lib/shortNationalAddress';
 import { normalizeSaPhone, isValidSaPhone } from '@/lib/normalizeSaPhone';
+import { FREE_SHIPPING_THRESHOLD, SHIPPING_FEE as SHIPPING_COST } from '@/lib/shipping';
+import { calcCouponDiscount } from '@/lib/coupon';
 import Link from 'next/link';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -43,7 +45,10 @@ function loadMoyasar() {
 }
 
 export default function CheckoutClient({ user = null }) {
-  const { cartItems, clearCart } = useCart();
+  const {
+    cartItems, clearCart,
+    appliedCoupon, applyCoupon, removeCoupon, orderNote, setOrderNote,
+  } = useCart();
   const router = useRouter();
 
   const isGuest = !user;
@@ -69,10 +74,12 @@ export default function CheckoutClient({ user = null }) {
   const [pendingPayment, setPendingPayment] = useState(null); // { orderId, orderNumber, total, amount, currency, description }
   const [formLoading, setFormLoading]       = useState(false);
 
-  // كوبون
+  // ملخص الطلب في الجوال: مطوي افتراضياً. الكمبيوتر يفرض فتحه عبر CSS.
+  const [summaryOpen, setSummaryOpen] = useState(false);
+
+  // كوبون — المطبّق يجي من المخزن المشترك (CartContext)، وهنا حقل الإدخال فقط
   const [couponCode, setCouponCode]       = useState('');
   const [couponLoading, setCouponLoading] = useState(false);
-  const [appliedCoupon, setAppliedCoupon] = useState(null);
   const [couponError, setCouponError]     = useState('');
 
   // begin_checkout — مرة وحدة لما تفتح الصفحة والسلة فيها منتجات
@@ -164,26 +171,18 @@ export default function CheckoutClient({ user = null }) {
     };
   }, [pendingPayment]);
 
-  const SHIPPING_COST = 23;
   const COD_FEE = 10; // نفس قيمة السيرفر — للعرض فقط
-  const FREE_SHIPPING_THRESHOLD = 200;
 
   // ⚠️ هذي الأرقام للعرض فقط — المبلغ الفعلي يحسبه السيرفر
   const subtotal = cartItems.reduce((total, item) => total + item.price * item.quantity, 0);
   const shipping = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_COST;
 
-  const calcDiscount = () => {
-    if (!appliedCoupon) return 0;
-    if (appliedCoupon.discount_type === 'percent')
-      return (subtotal * appliedCoupon.amount) / 100;
-    if (appliedCoupon.discount_type === 'fixed_cart')
-      return Math.min(appliedCoupon.amount, subtotal);
-    return 0;
-  };
-
-  const discount   = calcDiscount();
+  const discount   = calcCouponDiscount(appliedCoupon, subtotal);
   const codFee     = paymentMethod === 'cod' ? COD_FEE : 0;
   const totalPrice = Math.max(0, subtotal - discount) + shipping + codFee;
+  const itemCount  = cartItems.reduce((n, item) => n + item.quantity, 0);
+  // المبلغ المعروض في صف الملخص المطوي والإجمالي
+  const displayTotal = pendingPayment ? pendingPayment.total : totalPrice.toFixed(2);
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
 
@@ -198,12 +197,13 @@ export default function CheckoutClient({ user = null }) {
         body: JSON.stringify({ code: couponCode.trim() }),
       });
       const data = await res.json();
-      if (!res.ok) { setCouponError(data.error || 'الكوبون غير صالح'); return; }
+      if (!res.ok || !data.valid) { setCouponError(data.error || 'الكوبون غير صالح'); return; }
       if (data.minimum_amount && subtotal < data.minimum_amount) {
         setCouponError(`الحد الأدنى للطلب ${data.minimum_amount} ر.س`);
         return;
       }
-      setAppliedCoupon(data);
+      applyCoupon(data);
+      setCouponCode('');
       toast.success(`✅ تم تطبيق كوبون ${data.code}`);
     } catch {
       setCouponError('خطأ في الاتصال');
@@ -213,11 +213,55 @@ export default function CheckoutClient({ user = null }) {
   };
 
   const handleRemoveCoupon = () => {
-    setAppliedCoupon(null);
+    removeCoupon();
     setCouponCode('');
     setCouponError('');
     toast.success('تم إزالة الكوبون');
   };
+
+  // إعادة التحقق من الكوبون المحفوظ: عند فتح الصفحة وعند تغيّر المجموع الفرعي
+  // (حذف منتج / تعديل كمية). إذا صار غير صالح يُزال تلقائياً مع رسالة.
+  const recheckRef = useRef(false);
+  useEffect(() => {
+    if (!appliedCoupon) { recheckRef.current = false; return; }
+    if (recheckRef.current) return;      // فحص واحد جارٍ — نتجنّب التكرار
+    if (cartItems.length === 0) return;  // السلة فُرّغت — لا داعي
+
+    recheckRef.current = true;
+    let cancelled = false;
+
+    (async () => {
+      try {
+        const res = await fetch('/api/validate-coupon', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ code: appliedCoupon.code }),
+        });
+        const data = await res.json();
+        if (cancelled) return;
+
+        // رفضه السيرفر (انتهى / استُنفد / حُذف)
+        if (!res.ok || !data.valid) {
+          removeCoupon();
+          toast.error(data.error ? `${data.error} — أُزيل الكوبون` : 'الكوبون لم يعد صالحاً — أُزيل');
+          return;
+        }
+        // المجموع نزل تحت الحد الأدنى
+        const min = parseFloat(data.minimum_amount || 0);
+        if (min > 0 && subtotal < min) {
+          removeCoupon();
+          toast.error(`الحد الأدنى للطلب ${min} ر.س — أُزيل الكوبون`);
+        }
+      } catch {
+        /* خطأ شبكة — نبقي الكوبون، السيرفر يتحقق منه نهائياً عند الطلب */
+      } finally {
+        if (!cancelled) recheckRef.current = false;
+      }
+    })();
+
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [appliedCoupon?.code, subtotal]);
 
   const handleOrder = async (e) => {
     e.preventDefault();
@@ -260,6 +304,7 @@ export default function CheckoutClient({ user = null }) {
           postcode: normalizedPostcode,
           cartItems,
           coupon_code:    appliedCoupon?.code || null,
+          customer_note:  orderNote || null,
           payment_method: paymentMethod,
         }),
       });
@@ -391,6 +436,8 @@ export default function CheckoutClient({ user = null }) {
         </div>
       )}
 
+      {/* form واحد يغلّف كل شي؛ زر الدفع وحده type=submit، والباقي type=button */}
+      <form onSubmit={handleOrder}>
       <div className={styles.checkoutContent}>
 
         {pendingPayment ? (
@@ -440,7 +487,6 @@ export default function CheckoutClient({ user = null }) {
           /* ── فورم الشحن ── */
           <div className={styles.checkoutFormSection}>
             <h2 className={styles.sectionTitle}>📦 عنوان الشحن</h2>
-            <form onSubmit={handleOrder}>
               <div className={styles.checkoutFormGrid}>
 
                 {/* الزائر فقط — المسجّل اسمه وبريده من حسابه */}
@@ -592,12 +638,93 @@ export default function CheckoutClient({ user = null }) {
                 </div>
               </div>
 
-              {/* كوبون الخصم */}
-              <div style={{ marginTop: '1.5rem' }}>
+          </div>
+        )}
+
+        {/* ملخص الطلب — مطوي في الجوال، مفتوح دائماً في الكمبيوتر */}
+        <section className={styles.checkoutCart}>
+          {/* صف مطوي — جوال فقط */}
+          <button
+            type="button"
+            className={styles.summaryToggle}
+            onClick={() => setSummaryOpen((o) => !o)}
+            aria-expanded={summaryOpen}
+          >
+            <span className={styles.summaryThumbs}>
+              {cartItems.slice(0, 4).map((item) => (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  key={cartLineKey(item)}
+                  src={item.image || '/placeholder.jpg'}
+                  alt=""
+                  className={styles.summaryThumb}
+                />
+              ))}
+            </span>
+            <span className={styles.summaryToggleLabel}>المجموع</span>
+            <span className={styles.summaryToggleCount}>{itemCount} قطعة</span>
+            <span className={styles.summaryToggleTotal}>{displayTotal} ر.س</span>
+            <span className={`${styles.summaryChevron} ${summaryOpen ? styles.open : ''}`} aria-hidden="true">⌄</span>
+          </button>
+
+          {/* عنوان الكمبيوتر — مكان الصف المطوي */}
+          <h2 className={`${styles.sectionTitle} ${styles.summaryTitleDesktop}`}>
+            🛒 ملخص الطلب ({cartItems.length})
+          </h2>
+
+          <div className={`${styles.summaryBody} ${summaryOpen ? '' : styles.summaryCollapsed}`}>
+            <div className={styles.cartItemsList}>
+              {cartItems.map((item) => {
+                const attributes   = item.selectedAttributes || {};
+                const customFields = item.customFields || {};
+                const hasAttributes   = Object.keys(attributes).length > 0;
+                const hasCustomFields = Object.keys(customFields).length > 0;
+                return (
+                  <div key={cartLineKey(item)} className={styles.checkoutCartItem}>
+                    <div className={styles.itemThumbWrap}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={item.image || '/placeholder.jpg'}
+                        alt={item.name}
+                        className={styles.itemThumb}
+                      />
+                      <span className={styles.itemQtyBadge}>{item.quantity}</span>
+                    </div>
+                    <div className={styles.itemInfo}>
+                      <span className={styles.itemName}>{item.name}</span>
+                      {hasAttributes && (
+                        <div className={styles.itemMeta}>
+                          {Object.entries(attributes).map(([key, value]) => (
+                            <span key={key} className={styles.itemMetaTag}>{key}: {value}</span>
+                          ))}
+                        </div>
+                      )}
+                      {hasCustomFields && (
+                        <div className={styles.itemMeta}>
+                          {Object.entries(customFields).map(([key, field]) => {
+                            const label = field?.label || key;
+                            const value = field?.value ?? field;
+                            return value ? (
+                              <span key={key} className={styles.itemMetaTag}>{label}: {value}</span>
+                            ) : null;
+                          })}
+                        </div>
+                      )}
+                    </div>
+                    <span className={styles.itemPrice}>
+                      {(item.price * item.quantity).toFixed(2)} {item.currency}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* الكوبون والملاحظة — ضمن الملخص، ومخفيان في وضع دفع البطاقة */}
+            {!pendingPayment && (
+              <div style={{ marginTop: '1.25rem' }}>
                 <h3 style={{ fontSize: '1rem', fontWeight: '700', marginBottom: '10px', color: '#2d3748' }}>
                   🎟️ كوبون الخصم
                 </h3>
-
                 {appliedCoupon ? (
                   <div style={{
                     display: 'flex', alignItems: 'center', justifyContent: 'space-between',
@@ -623,7 +750,7 @@ export default function CheckoutClient({ user = null }) {
                       placeholder="أدخل كود الكوبون"
                       className={styles.checkoutInput}
                       style={{ flex: 1 }}
-                      onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), handleApplyCoupon())}
+                      onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleApplyCoupon(); } }}
                     />
                     <button type="button" onClick={handleApplyCoupon} disabled={couponLoading}
                       style={{
@@ -636,94 +763,74 @@ export default function CheckoutClient({ user = null }) {
                     </button>
                   </div>
                 )}
-
                 {couponError && (
                   <p style={{ color: '#e53e3e', fontSize: '0.85rem', marginTop: '6px' }}>⚠️ {couponError}</p>
                 )}
               </div>
+            )}
 
-              <button type="submit" disabled={loading} className={styles.checkoutButton}>
-                {loading
-                  ? '⏳ جارٍ الإرسال...'
-                  : paymentMethod === 'card'
-                    ? `المتابعة للدفع — ${totalPrice.toFixed(2)} ر.س`
-                    : `تأكيد الطلب — ${totalPrice.toFixed(2)} ر.س`}
-              </button>
-            </form>
+            {!pendingPayment && (
+              <div style={{ marginTop: '1.25rem' }}>
+                <h3 style={{ fontSize: '1rem', fontWeight: '700', marginBottom: '10px', color: '#2d3748' }}>
+                  📝 ملاحظة على الطلب
+                </h3>
+                <textarea
+                  value={orderNote}
+                  onChange={(e) => setOrderNote(e.target.value)}
+                  maxLength={500}
+                  rows={3}
+                  placeholder="تعليمات خاصة بالطلب (اختياري)"
+                  className={styles.checkoutInput}
+                  style={{ width: '100%', resize: 'vertical', boxSizing: 'border-box' }}
+                />
+                <div style={{ textAlign: 'left', fontSize: '0.78rem', color: '#94a3b8', marginTop: '4px' }}>
+                  {(orderNote || '').length}/500
+                </div>
+              </div>
+            )}
+
+            <div className={styles.orderSummary} style={{ marginTop: '1.25rem' }}>
+              <div className={styles.summaryRow}>
+                <span>المجموع الفرعي:</span>
+                <span>{subtotal.toFixed(2)} ر.س</span>
+              </div>
+              {appliedCoupon && (
+                <div className={styles.summaryRow} style={{ color: '#276749' }}>
+                  <span>الخصم ({appliedCoupon.code}):</span>
+                  <span>- {discount.toFixed(2)} ر.س</span>
+                </div>
+              )}
+              <div className={styles.summaryRow}>
+                <span>الشحن:</span>
+                <span>{shipping === 0 ? 'مجاني 🎉' : `${shipping.toFixed(2)} ر.س`}</span>
+              </div>
+              {codFee > 0 && !pendingPayment && (
+                <div className={styles.summaryRow}>
+                  <span>رسوم الدفع عند الاستلام:</span>
+                  <span>{codFee.toFixed(2)} ر.س</span>
+                </div>
+              )}
+              <div className={styles.totalRow}>
+                <span>الإجمالي الكلي:</span>
+                <span>{displayTotal} ر.س</span>
+              </div>
+            </div>
           </div>
+        </section>
+
+        {/* زر الدفع — آخر عنصر، وحده type=submit */}
+        {!pendingPayment && (
+          <button type="submit" disabled={loading} className={`${styles.checkoutButton} ${styles.payBtn}`}>
+            {loading
+              ? '⏳ جارٍ الإرسال...'
+              : paymentMethod === 'card'
+                ? `المتابعة للدفع — ${totalPrice.toFixed(2)} ر.س`
+                : `تأكيد الطلب — ${totalPrice.toFixed(2)} ر.س`}
+          </button>
         )}
 
-        {/* ملخص الطلب */}
-        <div className={styles.checkoutCart}>
-          <h2 className={styles.sectionTitle}>🛒 ملخص الطلب ({cartItems.length})</h2>
-
-          <div className={styles.cartItemsList}>
-            {cartItems.map((item) => {
-              const attributes   = item.selectedAttributes || {};
-              const customFields = item.customFields || {};
-              const hasAttributes   = Object.keys(attributes).length > 0;
-              const hasCustomFields = Object.keys(customFields).length > 0;
-              return (
-                <div key={cartLineKey(item)} className={styles.checkoutCartItem}>
-                  <div className={styles.itemInfo}>
-                    <span className={styles.itemName}>{item.name}</span>
-                    <span className={styles.itemQty}>الكمية: {item.quantity}</span>
-                    {hasAttributes && (
-                      <div className={styles.itemMeta}>
-                        {Object.entries(attributes).map(([key, value]) => (
-                          <span key={key} className={styles.itemMetaTag}>{key}: {value}</span>
-                        ))}
-                      </div>
-                    )}
-                    {hasCustomFields && (
-                      <div className={styles.itemMeta}>
-                        {Object.entries(customFields).map(([key, field]) => {
-                          const label = field?.label || key;
-                          const value = field?.value ?? field;
-                          return value ? (
-                            <span key={key} className={styles.itemMetaTag}>{label}: {value}</span>
-                          ) : null;
-                        })}
-                      </div>
-                    )}
-                  </div>
-                  <span className={styles.itemPrice}>
-                    {(item.price * item.quantity).toFixed(2)} {item.currency}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-
-          <div className={styles.orderSummary}>
-            <div className={styles.summaryRow}>
-              <span>المجموع الفرعي:</span>
-              <span>{subtotal.toFixed(2)} ر.س</span>
-            </div>
-            {appliedCoupon && (
-              <div className={styles.summaryRow} style={{ color: '#276749' }}>
-                <span>الخصم ({appliedCoupon.code}):</span>
-                <span>- {discount.toFixed(2)} ر.س</span>
-              </div>
-            )}
-            <div className={styles.summaryRow}>
-              <span>الشحن:</span>
-              <span>{shipping === 0 ? 'مجاني 🎉' : `${shipping.toFixed(2)} ر.س`}</span>
-            </div>
-            {codFee > 0 && !pendingPayment && (
-              <div className={styles.summaryRow}>
-                <span>رسوم الدفع عند الاستلام:</span>
-                <span>{codFee.toFixed(2)} ر.س</span>
-              </div>
-            )}
-            <div className={styles.totalRow}>
-              <span>الإجمالي الكلي:</span>
-              <span>{pendingPayment ? pendingPayment.total : totalPrice.toFixed(2)} ر.س</span>
-            </div>
-          </div>
-        </div>
-
       </div>
+      </form>
     </div>
   );
 }

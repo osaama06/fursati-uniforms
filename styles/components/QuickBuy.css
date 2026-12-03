@@ -107,7 +107,11 @@
   -webkit-overflow-scrolling: touch;
   padding: 4px 20px 8px;
   text-align: right;
+  /* شريط التمرير مخفيّ بصرياً، والتمرير يبقى شغّالاً (لمس + عجلة) */
+  scrollbar-width: none;
 }
+
+.qb-body::-webkit-scrollbar { display: none; }
 
 .qb-header {
   display: flex;
@@ -388,10 +392,7 @@
 
   .qb-grab { display: none; }
 
-  .qb-body { padding: 0 0 8px; scrollbar-width: thin; }
-  .qb-body::-webkit-scrollbar { width: 6px; }
-  .qb-body::-webkit-scrollbar-thumb { background: #d7dbe0; border-radius: 3px; }
-  .qb-body::-webkit-scrollbar-thumb:hover { background: #c0c6cc; }
+  .qb-body { padding: 0 0 8px; }
 
   /* الصورة فوق، وتحتها الاسم فالسعر */
   .qb-header {

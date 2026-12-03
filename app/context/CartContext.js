@@ -19,21 +19,57 @@ export const cartLineKey = (item) =>
     JSON.stringify(item?.customFields || {}),
   ].join('|');
 
+// مفاتيح localStorage — منفصلة عن 'cart' عشان السلال القديمة تشتغل بلا ترحيل
+const COUPON_KEY = 'cart_coupon';
+const NOTE_KEY = 'cart_note';
+
 export const CartProvider = ({ children }) => {
   const [cartItems, setCartItems] = useState([]);
+  // الكوبون المطبّق والملاحظة — يُحفظان بنفس آلية السلة ويظهران في السلة
+  // الجانبية و/cart والدفع.
+  const [appliedCoupon, setAppliedCoupon] = useState(null);
+  const [orderNote, setOrderNoteState] = useState('');
+  const [hydrated, setHydrated] = useState(false);
 
-  // تحميل السلة من localStorage عند بداية التطبيق
+  // تحميل السلة والكوبون والملاحظة من localStorage عند بداية التطبيق
   useEffect(() => {
-    const storedCart = localStorage.getItem('cart');
-    if (storedCart) {
-      setCartItems(JSON.parse(storedCart));
+    try {
+      const storedCart = localStorage.getItem('cart');
+      if (storedCart) setCartItems(JSON.parse(storedCart));
+
+      const storedCoupon = localStorage.getItem(COUPON_KEY);
+      if (storedCoupon) setAppliedCoupon(JSON.parse(storedCoupon));
+
+      const storedNote = localStorage.getItem(NOTE_KEY);
+      if (storedNote) setOrderNoteState(storedNote);
+    } catch {
+      /* تجاهل أي تلف في التخزين */
     }
+    setHydrated(true);
   }, []);
 
   // حفظ السلة عند أي تغيير
   useEffect(() => {
     localStorage.setItem('cart', JSON.stringify(cartItems));
   }, [cartItems]);
+
+  // حفظ الكوبون والملاحظة — بعد الترطيب فقط عشان ما نكتب فوق المخزّن بالفراغ الأولي
+  useEffect(() => {
+    if (!hydrated) return;
+    if (appliedCoupon) localStorage.setItem(COUPON_KEY, JSON.stringify(appliedCoupon));
+    else localStorage.removeItem(COUPON_KEY);
+  }, [appliedCoupon, hydrated]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    if (orderNote) localStorage.setItem(NOTE_KEY, orderNote);
+    else localStorage.removeItem(NOTE_KEY);
+  }, [orderNote, hydrated]);
+
+  // setters للكوبون والملاحظة
+  const applyCoupon = (coupon) => setAppliedCoupon(coupon);
+  const removeCoupon = () => setAppliedCoupon(null);
+  const setOrderNote = (note) => setOrderNoteState(String(note || '').slice(0, 500));
 
   // إضافة منتج للسلة
   // المنتج يصل من ProductContent بهذا الشكل:
@@ -49,6 +85,8 @@ export const CartProvider = ({ children }) => {
       variationId: product.variationId || null,
       name: product.name,
       price: Number(product.price),
+      // السعر قبل الخصم للعرض المشطوب — فقط إن جا من buildCartItem (خصم فعلي)
+      ...(product.regularPrice != null ? { regularPrice: Number(product.regularPrice) } : {}),
       quantity: 1,
       currency: product.currency || 'ر.س',
       image: product.images?.[0]?.src || product.image || '/placeholder.jpg',
@@ -105,10 +143,14 @@ export const CartProvider = ({ children }) => {
     );
   };
 
-  // تفريغ السلة
+  // تفريغ السلة — ومعها الكوبون والملاحظة (بعد الطلب الناجح)
   const clearCart = () => {
     setCartItems([]);
+    setAppliedCoupon(null);
+    setOrderNoteState('');
     localStorage.removeItem('cart');
+    localStorage.removeItem(COUPON_KEY);
+    localStorage.removeItem(NOTE_KEY);
   };
 
   return (
@@ -120,6 +162,11 @@ export const CartProvider = ({ children }) => {
         increaseQuantity,
         decreaseQuantity,
         clearCart,
+        appliedCoupon,
+        applyCoupon,
+        removeCoupon,
+        orderNote,
+        setOrderNote,
       }}
     >
       {children}
