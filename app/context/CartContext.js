@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useContext, useEffect, useState } from 'react';
 import { trackAddToCart } from '@/lib/analytics';
+import { getStored, setStored, removeStored } from '@/lib/safeStorage';
 
 const CartContext = createContext();
 
@@ -34,13 +35,13 @@ export const CartProvider = ({ children }) => {
   // تحميل السلة والكوبون والملاحظة من localStorage عند بداية التطبيق
   useEffect(() => {
     try {
-      const storedCart = localStorage.getItem('cart');
+      const storedCart = getStored('cart');
       if (storedCart) setCartItems(JSON.parse(storedCart));
 
-      const storedCoupon = localStorage.getItem(COUPON_KEY);
+      const storedCoupon = getStored(COUPON_KEY);
       if (storedCoupon) setAppliedCoupon(JSON.parse(storedCoupon));
 
-      const storedNote = localStorage.getItem(NOTE_KEY);
+      const storedNote = getStored(NOTE_KEY);
       if (storedNote) setOrderNoteState(storedNote);
     } catch {
       /* تجاهل أي تلف في التخزين */
@@ -48,22 +49,23 @@ export const CartProvider = ({ children }) => {
     setHydrated(true);
   }, []);
 
-  // حفظ السلة عند أي تغيير
+  // حفظ السلة عند أي تغيير — بعد الترطيب فقط حتى لا نكتب فوق المخزّن بالفراغ الأولي
   useEffect(() => {
-    localStorage.setItem('cart', JSON.stringify(cartItems));
-  }, [cartItems]);
+    if (!hydrated) return;
+    setStored('cart', JSON.stringify(cartItems));
+  }, [cartItems, hydrated]);
 
   // حفظ الكوبون والملاحظة — بعد الترطيب فقط عشان ما نكتب فوق المخزّن بالفراغ الأولي
   useEffect(() => {
     if (!hydrated) return;
-    if (appliedCoupon) localStorage.setItem(COUPON_KEY, JSON.stringify(appliedCoupon));
-    else localStorage.removeItem(COUPON_KEY);
+    if (appliedCoupon) setStored(COUPON_KEY, JSON.stringify(appliedCoupon));
+    else removeStored(COUPON_KEY);
   }, [appliedCoupon, hydrated]);
 
   useEffect(() => {
     if (!hydrated) return;
-    if (orderNote) localStorage.setItem(NOTE_KEY, orderNote);
-    else localStorage.removeItem(NOTE_KEY);
+    if (orderNote) setStored(NOTE_KEY, orderNote);
+    else removeStored(NOTE_KEY);
   }, [orderNote, hydrated]);
 
   // setters للكوبون والملاحظة
@@ -148,9 +150,9 @@ export const CartProvider = ({ children }) => {
     setCartItems([]);
     setAppliedCoupon(null);
     setOrderNoteState('');
-    localStorage.removeItem('cart');
-    localStorage.removeItem(COUPON_KEY);
-    localStorage.removeItem(NOTE_KEY);
+    removeStored('cart');
+    removeStored(COUPON_KEY);
+    removeStored(NOTE_KEY);
   };
 
   return (

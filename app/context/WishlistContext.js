@@ -1,19 +1,25 @@
 'use client';
 import { createContext, useContext, useEffect, useState } from 'react';
+import { getStored, setStored, removeStored } from '@/lib/safeStorage';
 
 const WishlistContext = createContext();
 
 export const WishlistProvider = ({ children }) => {
   const [wishlistItems, setWishlistItems] = useState([]);
+  const [hydrated, setHydrated] = useState(false);
 
   useEffect(() => {
-    const stored = localStorage.getItem('wishlist');
-    if (stored) setWishlistItems(JSON.parse(stored));
+    const stored = getStored('wishlist');
+    if (stored) {
+      try { setWishlistItems(JSON.parse(stored)); } catch { /* تخزين تالف */ }
+    }
+    setHydrated(true);
   }, []);
 
   useEffect(() => {
-    localStorage.setItem('wishlist', JSON.stringify(wishlistItems));
-  }, [wishlistItems]);
+    if (!hydrated) return; // لا نكتب فوق المخزّن بالفراغ الأولي قبل الترطيب
+    setStored('wishlist', JSON.stringify(wishlistItems));
+  }, [wishlistItems, hydrated]);
 
   const addToWishlist = (product) => {
     setWishlistItems((prev) => {
@@ -38,7 +44,7 @@ export const WishlistProvider = ({ children }) => {
 
   const clearWishlist = () => {
     setWishlistItems([]);
-    localStorage.removeItem('wishlist');
+    removeStored('wishlist');
   };
 
   return (

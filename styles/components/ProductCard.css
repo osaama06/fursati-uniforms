@@ -413,6 +413,17 @@
 }
 
 /* Responsive skeleton heights */
+/* الجوال: البطاقة تملأ خليّة الشبكة (عمودان) بدل العرض الثابت 260px اللي
+   كان يطفح خارج الخليّة ويوسّع الصفحة. السلايدر الأفقي يبقى بعرض ثابت. */
+@media (max-width: 768px) {
+  .dynamic-product-card {
+    width: 100%;
+  }
+  .slider .dynamic-product-card {
+    width: 220px; /* السلايدر الأفقي يحتاج عرضًا ثابتًا للتمرير */
+  }
+}
+
 @media (max-width: 768px) {
   .skeleton-card .image-container {
     height: 280px; /* تقليل الارتفاع شوي في الموبايل */
