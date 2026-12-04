@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
+import { useRouter, usePathname } from "next/navigation";
 import {
   HiOutlineSearch,
   HiOutlineUser,
@@ -43,15 +43,20 @@ export default function Header({
       document.body.style.overflow =
         "hidden";
     } else {
-      document.body.style.overflow =
-        "auto";
+      // '' لا 'auto' — ما نطغى على قفل useScrollLock لو كانت نافذة مفتوحة
+      document.body.style.overflow = "";
     }
 
     return () => {
-      document.body.style.overflow =
-        "auto";
+      document.body.style.overflow = "";
     };
   }, [isMenuOpen]);
+
+  // إغلاق القائمة عند أي تغيّر مسار — لا نعتمد على نقر الرابط وحده
+  const pathname = usePathname();
+  useEffect(() => {
+    setIsMenuOpen(false);
+  }, [pathname]);
 
   // =============================
   // Category Tree
