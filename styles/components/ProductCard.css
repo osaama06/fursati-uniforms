@@ -184,6 +184,12 @@
   transform: scale(0.95);
 }
 
+/* تأكيد بصري قصير بعد الإضافة الفورية (منتج بلا خيارات) */
+.adding.added {
+  background: #1B365D;
+  color: #fff;
+}
+
 /* المقاسات */
 .sizes-section {
   margin-bottom: 14px;
@@ -378,17 +384,6 @@
   font-size: 16px;
 }
 
-/* Clickable Card */
-.clickable-card {
-  cursor: pointer;
-}
-
-/* .clickable-card:hover {
-  transform: translateY(-8px);
-  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.12);
-  border-color: rgba(27, 54, 93, 0.1);
-} */
-
 /* Rating Info */
 .rating-info {
   display: flex;
@@ -413,17 +408,6 @@
 }
 
 /* Responsive skeleton heights */
-/* الجوال: البطاقة تملأ خليّة الشبكة (عمودان) بدل العرض الثابت 260px اللي
-   كان يطفح خارج الخليّة ويوسّع الصفحة. السلايدر الأفقي يبقى بعرض ثابت. */
-@media (max-width: 768px) {
-  .dynamic-product-card {
-    width: 100%;
-  }
-  .slider .dynamic-product-card {
-    width: 220px; /* السلايدر الأفقي يحتاج عرضًا ثابتًا للتمرير */
-  }
-}
-
 @media (max-width: 768px) {
   .skeleton-card .image-container {
     height: 280px; /* تقليل الارتفاع شوي في الموبايل */
@@ -498,9 +482,69 @@
   border-width: 0;
 }
 
-
 /* ملاحظة: CSS نافذة الشراء السريع انتقل إلى styles/components/QuickBuy.css */
 
+/* Responsive Design — منطق عرض الكارد القديم */
+@media (max-width: 768px) {
+  .dynamic-product-card {
+    width: 220px;
+  }
+
+  .image-container {
+    height: 260px;
+  }
+
+  .card-content {
+    padding: 16px;
+  }
+
+  .product-name {
+    font-size: 16px;
+  }
+
+  .current-price {
+    font-size: 22px;
+  }
+
+  .add-to-cart-btn {
+    padding: 7px 16px;
+    font-size: 15px;
+  }
+
+  .adding {
+    width: 35px;
+    height: 35px;
+    font-size: 24px;
+  }
+}
+
+@media (max-width: 480px) {
+  .dynamic-product-card {
+    width: 187px;
+  }
+
+  .size-circle {
+    width: 32px;
+    height: 32px;
+    font-size: 12px;
+  }
+
+  .action-buttons {
+    position: static;
+    display: none;
+    opacity: 1;
+    transform: none;
+    flex-direction: row;
+    justify-content: flex-end;
+    margin-bottom: 10px;
+  }
+
+  .adding {
+    width: 32px;
+    height: 32px;
+    font-size: 22px;
+  }
+}
 
 /* إضافات للبطاقة القابلة للنقر */
 .clickable-card {
@@ -517,11 +561,6 @@
 .clickable-card:active {
   transform: translateY(-2px);
 }
-
-/* تأثيرات إضافية عند التحويم */
-/* .clickable-card:hover .product-image {
-  transform: scale(1.05);
-} */
 
 /* تأكد أن الأزرار والعناصر التفاعلية لا تتداخل مع النقر */
 .clickable-card .size-circle,
@@ -543,14 +582,4 @@
   opacity: 0;
   transition: opacity 0.3s ease;
   pointer-events: none;
-}
-
-/* .clickable-card:hover::after {
-  opacity: 1;
-} */
-
-/* تأكيد بصري قصير بعد الإضافة الفورية (منتج بلا خيارات) */
-.adding.added {
-  background: #1B365D;
-  color: #fff;
 }
