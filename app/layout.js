@@ -4,6 +4,7 @@ import { CartDrawerProvider } from "./context/CartDrawerContext";
 import { QuickBuyProvider } from "./context/QuickBuyContext";
 import { Toaster } from "react-hot-toast";
 import { Geist, Geist_Mono, Tajawal } from "next/font/google";
+import AnnouncementBar from "@/components/AnnouncementBar";
 import Header from "./_components/header/page";
 import Footer from "./_components/footer/page";
 import WhatsAppButton from "./_components/WhatsAppButton";
@@ -217,6 +218,8 @@ export default async function RootLayout({
           <WishlistProvider>
             <CartDrawerProvider>
             <QuickBuyProvider>
+              <AnnouncementBar />
+
               <Header
                 categories={categories}
               />

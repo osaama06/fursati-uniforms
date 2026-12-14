@@ -1,0 +1,45 @@
+.announcement-bar {
+  width: 100%;
+  background-color: #1e293b;
+  color: #ffffff;
+  position: static;
+  overflow: hidden;
+}
+
+.announcement-bar__inner {
+  max-width: 1400px;
+  margin: 0 auto;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 45px;
+  min-height: 20px;
+}
+
+.announcement-bar__message {
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  opacity: 1;
+  transition: opacity 0.3s ease;
+}
+
+.announcement-bar__message.fading {
+  opacity: 0;
+}
+
+.announcement-bar__close {
+  position: absolute;
+  left: 15px;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  color: #ffffff;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+}
