@@ -12,6 +12,7 @@ import ReviewForm from "@/app/_components/ReviewForm";
 import ProductSlider from "@/app/_components/ProductSlider/page";
 import toast from 'react-hot-toast';
 import { useWishlist } from '@/app/context/WishlistContext';
+import { trackViewItem } from '@/lib/analytics';
 import { buildCartItem, calcExtraPrice, findMissingRequiredField } from '@/lib/buildCartItem';
 import {
   normalizeText,
@@ -342,6 +343,11 @@ useEffect(() => {
   setSelectedImage(0);
   setPreloadGallery(false);
 }, [selectedVariation?.id]);
+  // ─── view_item — مرة وحدة لكل منتج، والتنقّل داخل الموقع ما يعيد تركيب المكوّن ──
+  useEffect(() => {
+    trackViewItem(product);
+  }, [product?.id]);
+
   // ─── Product change reset + default_attributes ───────────────────────────
 
   useEffect(() => {

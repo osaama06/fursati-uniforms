@@ -267,6 +267,11 @@ export default async function RootLayout({
 
               window.__loadGA = loadGA;
 
+              // الزائر جاي من إعلان؟ نحمّل فوراً — الانتظار يضيّع الـ gclid لأن
+              // التنقّل داخل الموقع يغيّر الرابط قبل ما يلحق gtag.js يقرأه،
+              // وبدون كوكي _gcl_aw جوجل أدز ما ينسب أي تحويل للنقرة
+              if (/[?&](gclid|gbraid|wbraid|dclid)=/.test(location.search)) loadGA();
+
               window.addEventListener('scroll', loadGA, { once: true });
               window.addEventListener('click', loadGA, { once: true });
               window.addEventListener('touchstart', loadGA, { once: true });
