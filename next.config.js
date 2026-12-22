@@ -91,6 +91,14 @@ const nextConfig = {
         destination: '/products/:slug',
         permanent: true,
       },
+      // ─── روابط منتجات تغيّرت slugs حقها بعد ما انفهرست في جوجل ───
+      // ووردبريس يضيف لاحقة -2 لما ينحذف منتج ويُعاد إنشاؤه والـ slug الأصلي محجوز،
+      // فالرابط القديم يظل مفهرس ويودّي لصفحة "المنتج غير موجود"
+      {
+        source: '/products/%D8%B3%D9%83%D8%B1%D8%A8-%D8%A7%D9%84%D8%B5%D8%AD%D8%A9-%D8%A7%D9%84%D9%82%D8%A7%D8%A8%D8%B6%D8%A9-%D8%B3%D8%AA%D8%B1%D8%AA%D8%B4-%D8%A8%D8%AC%D9%8A%D9%88%D8%A8-%D9%85%D8%AA%D8%B9%D8%AF%D8%AF%D8%A9',
+        destination: '/products/%D8%B3%D9%83%D8%B1%D8%A8-%D8%A7%D9%84%D8%B5%D8%AD%D8%A9-%D8%A7%D9%84%D9%82%D8%A7%D8%A8%D8%B6%D8%A9-%D8%B3%D8%AA%D8%B1%D8%AA%D8%B4-%D8%A8%D8%AC%D9%8A%D9%88%D8%A8-%D9%85%D8%AA%D8%B9%D8%AF%D8%AF%D8%A9-2',
+        statusCode: 301,
+      },
     ];
   },
 
