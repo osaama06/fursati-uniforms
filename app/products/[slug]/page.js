@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import ProductContent from "./ProductContent";
+import ProductSkeleton from "./ProductSkeleton";
 import { notFound } from "next/navigation";
 import {
   generateProductSchema,
@@ -232,14 +234,22 @@ export async function generateMetadata({ params }) {
 // ================================
 // PAGE COMPONENT
 // ================================
+// الخيارات تُجلب هنا داخل حدود Suspense بدل ما تُنتظر في الصفحة نفسها،
+// عشان البث ما يبدأ قبل ما نعرف إذا المنتج موجود أصلاً
+async function ProductBody({ product }) {
+  const variations =
+    product.type === "variable" ? await getVariations(product.id) : [];
+
+  return <ProductContent product={product} variations={variations} />;
+}
+
 export default async function ProductPage({ params }) {
   const { slug } = await params;
+
+  // ⚠ ينتظر قبل أي بث — لو انتقل هذا داخل Suspense رجعت مشكلة الـ soft 404
   const product = await getProductBySlug(safeDecode(slug));
 
   if (!product) notFound();
-
-  const variations =
-    product.type === "variable" ? await getVariations(product.id) : [];
 
   const frontendUrl = `${SITE_URL}/products/${product.slug}`;
 
@@ -283,7 +293,9 @@ export default async function ProductPage({ params }) {
         type="application/ld+json"
         dangerouslySetInnerHTML={renderSchema(breadcrumbSchema)}
       />
-      <ProductContent product={product} variations={variations} />
+      <Suspense fallback={<ProductSkeleton />}>
+        <ProductBody product={product} />
+      </Suspense>
     </>
   );
 }

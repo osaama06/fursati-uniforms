@@ -1,6 +1,9 @@
 import "@/styles/components/product-skeleton.css";
 
-export default function Loading() {
+// كان هذا loading.js — نقلناه لمكوّن عشان نتحكّم بمكان حدود الـ Suspense.
+// loading.js يلف المسار كله، فالبث يبدأ بكود 200 قبل ما يتنفّذ notFound()،
+// والنتيجة soft 404: صفحة "المنتج غير موجود" بكود نجاح، تبقى مفهرسة في جوجل.
+export default function ProductSkeleton() {
   return (
     <div className="skeleton-wrapper" dir="rtl">
       {/* Breadcrumb Skeleton */}
