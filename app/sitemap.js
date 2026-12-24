@@ -142,6 +142,7 @@ export default async function sitemap() {
     "/blog",
     "/about-us",
     "/contact",
+    "/health-holding-dress-code",
     "/shipping",
     "/return-policy",
     "/privacy",

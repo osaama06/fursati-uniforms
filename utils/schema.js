@@ -6,6 +6,27 @@
 const SITE_URL = "https://www.fursatiuniforms.com";
 const ORG_ID = `${SITE_URL}/#organization`;
 
+// ✅ التصنيف المظلّة في ووكومرس (name: "menu") — جذر إداري، ما يصلح يظهر للمستخدم
+// ولا لقوقل. نفس الحارس المستخدم في الـ breadcrumb المرئي في ProductContent.js
+const ROOT_CATEGORY_IDS = [27, 59]; // "menu" و "public"
+const ROOT_CATEGORY_SLUGS = ["products", "menu", "public"];
+
+// ✅ رابط التصنيف — المسار app/(category)/[slug] هو route group،
+// فالقوسان لا يظهران في الـ URL: الصحيح /slug وليس /category/slug
+function categoryUrl(slug) {
+  return `${SITE_URL}/${slug}`;
+}
+
+// يستبعد التصنيف الجذر ويرجّع الأعمق المتاح
+function pickCategory(categories = []) {
+  const real = categories.filter(
+    (c) =>
+      !ROOT_CATEGORY_IDS.includes(c?.id) &&
+      !ROOT_CATEGORY_SLUGS.includes(c?.slug)
+  );
+  return real[real.length - 1] || null;
+}
+
 // دالة لتنظيف HTML tags
 function stripHtml(html) {
   if (!html) return "";
@@ -16,6 +37,83 @@ function stripHtml(html) {
 function formatPrice(price) {
   const parsed = parseFloat(price);
   return isNaN(parsed) ? 0 : parsed;
+}
+
+// ========================================
+// سياسة الشحن — شحن مجاني للطلبات فوق 200 ر.س
+// ========================================
+const SHIPPING = {
+  currency: "SAR",
+  freeOver: 200,
+  standardRate: 23, // الشحن للطلبات تحت 200 ر.س
+  // 3 أيام كاملة من الطلب للباب — التجهيز صفر والنقل 3
+  handlingDays: [0, 0],
+  transitDays: [3, 3],
+};
+
+function deliveryTime() {
+  return {
+    "@type": "ShippingDeliveryTime",
+    handlingTime: {
+      "@type": "QuantitativeValue",
+      minValue: SHIPPING.handlingDays[0],
+      maxValue: SHIPPING.handlingDays[1],
+      unitCode: "DAY",
+    },
+    transitTime: {
+      "@type": "QuantitativeValue",
+      minValue: SHIPPING.transitDays[0],
+      maxValue: SHIPPING.transitDays[1],
+      unitCode: "DAY",
+    },
+  };
+}
+
+// ✅ شريحتان: مجانية فوق الحد، ومدفوعة تحته.
+// الشريحة المدفوعة تُضاف فقط لو standardRate معروف — قيمة خاطئة أسوأ من حذفها.
+export function generateShippingDetails() {
+  const destination = {
+    "@type": "DefinedRegion",
+    addressCountry: "SA",
+  };
+
+  const tiers = [
+    {
+      "@type": "OfferShippingDetails",
+      shippingDestination: destination,
+      shippingRate: {
+        "@type": "MonetaryAmount",
+        value: 0,
+        currency: SHIPPING.currency,
+      },
+      eligibleTransactionVolume: {
+        "@type": "PriceSpecification",
+        minPrice: SHIPPING.freeOver,
+        priceCurrency: SHIPPING.currency,
+      },
+      deliveryTime: deliveryTime(),
+    },
+  ];
+
+  if (SHIPPING.standardRate != null) {
+    tiers.push({
+      "@type": "OfferShippingDetails",
+      shippingDestination: destination,
+      shippingRate: {
+        "@type": "MonetaryAmount",
+        value: SHIPPING.standardRate,
+        currency: SHIPPING.currency,
+      },
+      eligibleTransactionVolume: {
+        "@type": "PriceSpecification",
+        maxPrice: SHIPPING.freeOver,
+        priceCurrency: SHIPPING.currency,
+      },
+      deliveryTime: deliveryTime(),
+    });
+  }
+
+  return tiers;
 }
 
 // ========================================
@@ -62,6 +160,8 @@ export function generateProductSchema(product) {
       seller: {
         "@id": ORG_ID,
       },
+
+      shippingDetails: generateShippingDetails(),
     },
   };
 
@@ -100,18 +200,21 @@ export function generateBreadcrumbSchema(items) {
   };
 }
 
-export function generateProductBreadcrumb(product) {
-  const items = [
-    { name: "الرئيسية", url: SITE_URL },
-    { name: "المنتجات", url: `${SITE_URL}/products` },
-  ];
+// ✅ المسار هنا يطابق الـ breadcrumb المرئي في ProductContent.js:
+// الرئيسية ← التصنيفات ← المنتج (بدون مستوى /products، لأنه غير ظاهر للمستخدم —
+// وقوقل يشترط تطابق السكيما مع المسار المرئي)
+export function generateProductBreadcrumb(product, hierarchy = null) {
+  const items = [{ name: "الرئيسية", url: SITE_URL }];
 
-  if (product.categories?.length > 0) {
-    items.push({
-      name: product.categories[0].name,
-      url: `${SITE_URL}/category/${product.categories[0].slug}`,
-    });
-  }
+  // لو الصفحة مرّرت التسلسل الكامل نستخدمه، وإلا نختار الأعمق من تصنيفات المنتج
+  const trail =
+    hierarchy?.length > 0
+      ? hierarchy
+      : [pickCategory(product.categories)].filter(Boolean);
+
+  trail.forEach((cat) => {
+    items.push({ name: cat.name, url: categoryUrl(cat.slug) });
+  });
 
   items.push({
     name: product.name,
@@ -130,7 +233,7 @@ export function generateCategorySchema(category, products = []) {
     "@type": "CollectionPage",
     name: category.name,
     description: stripHtml(category.description),
-    url: `${SITE_URL}/category/${category.slug}`,
+    url: `${SITE_URL}/${category.slug}`,
   };
 
   if (products.length > 0) {
@@ -175,7 +278,7 @@ export function generateCategoryBreadcrumb(category) {
     { name: "المنتجات", url: `${SITE_URL}/products` },
     {
       name: category.name,
-      url: `${SITE_URL}/category/${category.slug}`,
+      url: `${SITE_URL}/${category.slug}`,
     },
   ]);
 }
@@ -184,13 +287,13 @@ export function generateCategoryBreadcrumb(category) {
 // 4. Organization Schema
 // ========================================
 export function generateOrganizationSchema(config = {}) {
-  return {
+  const schema = {
     "@context": "https://schema.org",
     "@type": "Organization",
     "@id": ORG_ID,
-    name: "فرصتي",
-    alternateName: "Fursati",
-    url: SITE_URL,
+    name: config.name || "فرصتي",
+    alternateName: config.alternateName || "Fursati",
+    url: config.url || SITE_URL,
     logo: config.logo || `${SITE_URL}/logo.png`,
     description:
       config.description ||
@@ -204,12 +307,15 @@ export function generateOrganizationSchema(config = {}) {
       availableLanguage: ["Arabic", "English"],
     },
 
-    sameAs: config.socialLinks || [
-      "https://twitter.com/fursati",
-      "https://instagram.com/fursati",
-      "https://facebook.com/fursati",
-    ],
   };
+
+  // ✅ sameAs يُضاف فقط لو فيه حسابات حقيقية — رابط خاطئ أسوأ من لا شيء،
+  // لأن قوقل يحاول التحقق منه ويفقد الثقة في اسم البراند لو فشل.
+  if (config.socialLinks?.length > 0) {
+    schema.sameAs = config.socialLinks;
+  }
+
+  return schema;
 }
 
 // ========================================
@@ -219,9 +325,10 @@ export function generateWebsiteSchema(config = {}) {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: "فرصتي",
-    alternateName: "Fursati",
-    url: SITE_URL,
+    "@id": `${SITE_URL}/#website`,
+    name: config.name || "فرصتي",
+    alternateName: config.alternateName || "Fursati",
+    url: config.url || SITE_URL,
     inLanguage: "ar-SA",
 
     publisher: {

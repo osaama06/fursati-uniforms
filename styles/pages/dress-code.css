@@ -1,0 +1,157 @@
+/* styles/pages/dress-code.css — صفحة الزي الموحد للصحة القابضة */
+
+.dress-code h2 {
+  margin-top: 2.2rem;
+  margin-bottom: 0.8rem;
+  line-height: 1.5;
+}
+
+.dress-code h3 {
+  margin-top: 1.4rem;
+  margin-bottom: 0.6rem;
+  font-size: 1.05rem;
+}
+
+/* فقرة الإجابة المباشرة */
+.dc-answer {
+  background: #f3f8fc;
+  border-inline-start: 4px solid #0b62c4;
+  border-radius: 8px;
+  padding: 1rem 1.1rem;
+  line-height: 2;
+  margin-bottom: 1rem;
+}
+
+.dc-source,
+.dc-note {
+  font-size: 0.86rem;
+  color: #666;
+  margin-bottom: 1.2rem;
+}
+
+.dc-disclaimer {
+  margin-top: 2.5rem;
+  padding: 1rem 1.1rem;
+  background: #fafafa;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+  font-size: 0.88rem;
+  color: #555;
+  line-height: 1.9;
+}
+
+/* الجداول — تمرير أفقي على الجوال بدل كسر الصفحة */
+.dc-table-wrap {
+  overflow-x: auto;
+  margin-bottom: 1rem;
+  -webkit-overflow-scrolling: touch;
+}
+
+.dc-table {
+  width: 100%;
+  min-width: 480px;
+  border-collapse: collapse;
+  font-size: 0.93rem;
+}
+
+.dc-table th,
+.dc-table td {
+  border: 1px solid #e3e3e3;
+  padding: 0.65rem 0.8rem;
+  text-align: start;
+  vertical-align: top;
+  line-height: 1.8;
+}
+
+.dc-table thead th {
+  background: #f5f7f9;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dc-table tbody th[scope="row"] {
+  background: #fafbfc;
+  white-space: nowrap;
+  width: 90px;
+}
+
+.dc-pantone {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* مربع اللون */
+.dc-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  margin-inline-end: 8px;
+  vertical-align: -3px;
+  border: 1px solid rgba(0, 0, 0, 0.15);
+}
+
+.dc-swatch-white {
+  background: #fff;
+  border-color: #c9c9c9;
+}
+
+/* قوائم المسميات الوظيفية */
+.dc-positions {
+  columns: 2;
+  column-gap: 2rem;
+  padding-inline-start: 1.2rem;
+  margin-bottom: 1rem;
+}
+
+.dc-positions li {
+  break-inside: avoid;
+  line-height: 1.95;
+  font-size: 0.93rem;
+}
+
+.dc-section {
+  scroll-margin-top: 90px;
+  padding-top: 0.5rem;
+}
+
+/* روابط المنتجات */
+.dc-cta {
+  margin-top: 2.5rem;
+  padding: 1.2rem;
+  background: #f7fafd;
+  border-radius: 10px;
+}
+
+.dc-links {
+  list-style: none;
+  padding: 0;
+  margin: 0.8rem 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+}
+
+.dc-links a {
+  display: inline-block;
+  padding: 0.5rem 0.95rem;
+  background: #fff;
+  border: 1px solid #d7e3ee;
+  border-radius: 999px;
+  font-size: 0.9rem;
+  text-decoration: none;
+}
+
+.dc-links a:hover {
+  border-color: #0b62c4;
+}
+
+@media (max-width: 640px) {
+  .dc-positions {
+    columns: 1;
+  }
+
+  .dc-answer {
+    line-height: 1.9;
+  }
+}

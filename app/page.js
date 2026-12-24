@@ -241,6 +241,11 @@ export default async function Home() {
 
     description:
       "متجر فرصتي للزي الموحد الطبي والمدرسي في السعودية.",
+
+    socialLinks: [
+      "https://www.instagram.com/fursati_uniforms",
+      "https://www.tiktok.com/@fursati_uniforms",
+    ],
   };
 
   const organizationSchema =

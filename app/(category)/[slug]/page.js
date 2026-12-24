@@ -1,4 +1,5 @@
 import ProductCard from "@/app/_productCard/page";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import "@/styles/components/products-grid.css";
 
@@ -17,6 +18,17 @@ const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.webp`;
 // ✅ مسار التصنيف الفعلي في الموقع (على الجذر مباشرة: /scrubs)
 // لو غيرت مكان الـ route مستقبلاً، غيّر هذا السطر بس
 const categoryPath = (slug) => `/${slug}`;
+
+// ✅ صفحات أدلة مرتبطة بتصنيفات معيّنة — تظهر أعلى شبكة المنتجات
+// المفتاح هو id التصنيف في ووكومرس
+const CATEGORY_GUIDES = {
+  76: {
+    href: "/health-holding-dress-code",
+    label: "دليل الزي الموحد للصحة القابضة",
+    text:
+      "تعرّف على اللون المعتمد لمسمّاك الوظيفي وكود Pantone والمواصفات الرسمية قبل الطلب.",
+  },
+};
 
 // ================================
 // Data Fetching
@@ -159,6 +171,8 @@ export default async function CategoryPage({ params }) {
   const categorySchema = generateCategorySchema({ ...category, permalink: frontendUrl }, products);
   const breadcrumbSchema = generateCategoryBreadcrumb({ ...category, permalink: frontendUrl });
 
+  const guide = CATEGORY_GUIDES[category.id];
+
   return (
     <>
       <script
@@ -178,6 +192,15 @@ export default async function CategoryPage({ params }) {
             <span className="products-count">{products.length} منتج</span>
           </div>
         </header>
+
+        {guide && (
+          <aside className="category-guide">
+            <p className="category-guide-text">{guide.text}</p>
+            <Link href={guide.href} className="category-guide-link">
+              {guide.label} ←
+            </Link>
+          </aside>
+        )}
 
         <section className="products-grid-container" aria-label={`قائمة منتجات ${category.name}`}>
           {products.length === 0 ? (

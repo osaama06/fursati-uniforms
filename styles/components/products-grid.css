@@ -49,3 +49,37 @@
   }
 }
 
+
+/* ✅ بطاقة دليل مرتبط بالتصنيف (مثل دليل الزي الموحد للصحة القابضة) */
+.category-guide {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.8rem;
+  margin: 0 0 1.4rem;
+  padding: 1rem 1.2rem;
+  background: #f3f8fc;
+  border: 1px solid #d7e3ee;
+  border-radius: 10px;
+}
+
+.category-guide-text {
+  margin: 0;
+  font-size: 0.93rem;
+  line-height: 1.8;
+  color: #40505e;
+}
+
+.category-guide-link {
+  flex-shrink: 0;
+  font-size: 0.92rem;
+  font-weight: 600;
+  color: #0b62c4;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.category-guide-link:hover {
+  text-decoration: underline;
+}
