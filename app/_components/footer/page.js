@@ -21,7 +21,7 @@ const PAYMENTS = [
 ];
 
 const LEGAL = [
-  { src: "/legal/cr.png", alt: "السجل التجاري", label: "السجل التجاري", value: "7042579263" },
+  { src: "/legal/cr.png", alt: "السجل التجاري", label: "السجل التجاري", value: "7015940336" },
   { src: "/legal/vat.png", alt: "ضريبة القيمة المضافة", label: "الرقم الضريبي", value: "312662765100003" },
 ];
 
