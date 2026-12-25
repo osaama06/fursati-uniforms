@@ -3,7 +3,7 @@ import { WishlistProvider } from "./context/WishlistContext";
 import { CartDrawerProvider } from "./context/CartDrawerContext";
 import { QuickBuyProvider } from "./context/QuickBuyContext";
 import { Toaster } from "react-hot-toast";
-import { Geist, Geist_Mono, Tajawal } from "next/font/google";
+import { Geist, Geist_Mono, Tajawal, IBM_Plex_Sans_Arabic } from "next/font/google";
 import AnnouncementBar from "@/components/AnnouncementBar";
 import Header from "./_components/header/page";
 import Footer from "./_components/footer/page";
@@ -17,6 +17,18 @@ const tajawal = Tajawal({
   variable: "--font-tajawal",
   display: "swap",
   preload: true,
+});
+
+// خط معاينة شعار التجمعات الصحية فقط — لا يُستخدم في أي مكان آخر.
+// نسبة عرض اللاتيني إلى العربي فيه 1.26 مقابل 1.09 في Tajawal، وهي الأقرب
+// لخط الهوية (Janna LT، تجاري) فيطلع تفاوت السطرين طبيعياً بلا تباعد مفتعل.
+// preload: false لأنه لا يظهر إلا بعد فتح نافذة التطريز.
+const plexArabic = IBM_Plex_Sans_Arabic({
+  subsets: ["arabic", "latin"],
+  weight: ["500", "600"],
+  variable: "--font-plex-arabic",
+  display: "swap",
+  preload: false,
 });
 
 const geistSans = Geist({
@@ -188,7 +200,7 @@ export default async function RootLayout({
     <html
       lang="ar-SA"
       dir="rtl"
-      className={`${tajawal.variable} ${geistSans.variable} ${geistMono.variable}`}
+      className={`${tajawal.variable} ${geistSans.variable} ${geistMono.variable} ${plexArabic.variable}`}
     >
       <head>
         <link

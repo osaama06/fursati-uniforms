@@ -1,0 +1,301 @@
+/* styles/components/Embroidery.css
+   واجهة التطريز — الزر المطوي، الـ sheet، وكرت الملخّص.
+   الصفحة RTL أصلاً فما نكرر direction هنا. */
+
+.embSection { margin: 20px 0; }
+
+/* ── الزر المطوي ───────────────────────────────────────────────────────── */
+.embTrigger {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px;
+  border: 1.5px dashed #94a3b8;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  text-align: right;
+  transition: border-color .15s, background .15s;
+}
+.embTrigger:hover { border-color: #0f172a; background: #f8fafc; }
+.embTriggerText { font-size: 14px; font-weight: 700; color: #0f172a; line-height: 1.6; }
+.embTriggerBadge {
+  flex-shrink: 0;
+  background: #0f172a;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+/* ── كرت الملخّص ──────────────────────────────────────────────────────── */
+.embSummaryCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+.embSummaryMain { flex: 1; min-width: 0; }
+.embSummaryHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.embSummaryTitle { font-size: 14px; font-weight: 700; color: #0f172a; }
+.embSummaryActions { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.embActionsSep { color: #cbd5e1; }
+.embLinkBtn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-family: inherit;
+  font-size: 13px;
+  color: #475569;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.embLinkBtn:hover { color: #0f172a; }
+.embLinkDanger { color: #b91c1c; }
+.embSummaryDetails { margin: 6px 0 0; font-size: 13px; color: #475569; line-height: 1.6; }
+.embSummaryNotes { margin: 4px 0 0; font-size: 12px; color: #64748b; line-height: 1.6; }
+.embSummaryThumb {
+  width: 48px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+  background: #fff;
+  flex-shrink: 0;
+}
+
+/* ── الغطاء والـ sheet ─────────────────────────────────────────────────── */
+.embOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  background: rgba(15, 23, 42, .45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+.embSheet {
+  width: 100%;
+  max-height: 88vh;
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border-radius: 20px 20px 0 0;
+  animation: embSheetUp .22s ease-out;
+}
+@keyframes embSheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+.embSheetGrabber {
+  width: 44px;
+  height: 4px;
+  border-radius: 999px;
+  background: #cbd5e1;
+  margin: 10px auto 0;
+}
+.embSheetHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 20px 10px;
+}
+.embSheetTitle { margin: 0; font-size: 17px; font-weight: 800; color: #0f172a; }
+.embCloseBtn {
+  background: none;
+  border: none;
+  font-size: 18px;
+  line-height: 1;
+  color: #475569;
+  cursor: pointer;
+  padding: 4px;
+}
+.embCloseBtn:disabled { opacity: .4; cursor: not-allowed; }
+
+/* التمرير يشتغل لكن الشريط مخفي — ما نبي أي scrollbar ظاهر في الـ sheet.
+   overflow-x: hidden يقطع أي تمرير أفقي من أساسه. */
+.embSheetBody {
+  padding: 0 20px 16px;
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  scrollbar-width: none;        /* فايرفوكس */
+  -ms-overflow-style: none;     /* إيدج القديم */
+}
+.embSheetBody::-webkit-scrollbar { width: 0; height: 0; display: none; }
+
+/* ── الخياران ─────────────────────────────────────────────────────────── */
+.embTypeGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 18px; }
+.embTypeCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 84px;
+  padding: 12px 10px;
+  border: 1.5px solid #e2e8f0;
+  border-radius: 12px;
+  background: #fff;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color .15s, background .15s;
+}
+.embTypeCard:hover { border-color: #94a3b8; }
+.embTypeCard.active { border-color: #0f172a; background: #f1f5f9; }
+.embTypeIcon { font-size: 16px; color: #0f172a; }
+.embTypeLabel { font-size: 13px; font-weight: 700; color: #0f172a; text-align: center; line-height: 1.5; }
+
+/* ── الحقول ───────────────────────────────────────────────────────────── */
+.embFieldLabel {
+  display: block;
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+  margin: 14px 0 6px;
+}
+.embSelect,
+.embInput,
+.embTextarea {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 14px;
+  font-family: inherit;
+  color: #0f172a;
+  background: #fff;
+}
+.embTextarea { resize: vertical; }
+.embSelect:focus,
+.embInput:focus,
+.embTextarea:focus { outline: none; border-color: #0f172a; }
+
+/* ── معاينة شعار التجمع ───────────────────────────────────────────────── */
+.embPreview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 12px;
+  padding: 18px 16px;
+  border-radius: 12px;
+  background: #1e293b;
+}
+
+/* قفل الشعار كله في SVG واحد — النِسَب محفوظة مهما تغيّر حجم الحاوية */
+.embPreviewLockup { width: 100%; height: auto; display: block; }
+
+/* IBM Plex Sans Arabic هنا فقط — بقية الموقع تبقى على Tajawal. اخترناه
+   لأن نسبة عرض لاتينيه إلى عربيه (1.26) الأقرب لخط الهوية Janna LT (1.35)،
+   فيطلع تفاوت السطرين طبيعياً بأقل تباعد. الأوزان مقيسة من صورة التطريز. */
+.embLockupAr,
+.embLockupEn,
+.embLockupSub {
+  font-family: var(--font-plex-arabic), var(--font-tajawal), sans-serif;
+}
+.embLockupAr { fill: #fff; font-weight: 600; }
+.embLockupEn { fill: #fff; font-weight: 500; }
+.embLockupSub { fill: #e2e8f0; font-size: 7px; font-weight: 500; }
+
+/* الشعار صورة فوتوغرافية لتطريز، وبقايا إزالة الخلفية رمادية. brightness(0)
+   يسوّي كل البكسلات سوداء ثم invert(1) يقلبها بيضاء — فتطلع علامة بيضاء
+   نظيفة بلا أثر رمادي، والشفافية تبقى كما هي. */
+.embLockupMark { filter: brightness(0) invert(1); }
+.embLockupMarkFallback { fill: none; stroke: #64748b; stroke-dasharray: 4 4; }
+
+/* ── الرفع ────────────────────────────────────────────────────────────── */
+.embUploadBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 78px;
+  padding: 14px;
+  border: 1.5px dashed #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  cursor: pointer;
+}
+.embUploadBox:hover { border-color: #94a3b8; }
+.embUploadBox.busy { cursor: progress; border-style: solid; }
+.embUploadTitle { font-size: 13px; font-weight: 700; color: #334155; }
+.embUploadHint { font-size: 11px; color: #94a3b8; }
+.embProgressTrack {
+  width: 70%;
+  height: 4px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+.embProgressBar { display: block; height: 100%; background: #0f172a; transition: width .15s linear; }
+
+.embUploadedRow { display: flex; align-items: center; gap: 12px; }
+.embUploadedThumb {
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 8px;
+  border: 1px solid #e2e8f0;
+}
+
+.embHint { margin: 12px 0 0; font-size: 12px; color: #b45309; }
+
+/* ── التذييل ──────────────────────────────────────────────────────────── */
+.embSheetFooter {
+  padding: 12px 20px calc(16px + env(safe-area-inset-bottom));
+  border-top: 1px solid #f1f5f9;
+  background: #fff;
+}
+.embConfirmBtn {
+  width: 100%;
+  padding: 15px;
+  border: none;
+  border-radius: 12px;
+  background: #0f172a;
+  color: #fff;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.embConfirmBtn:disabled { background: #cbd5e1; color: #f8fafc; cursor: not-allowed; }
+
+/* ── كمبيوتر: modal في النص بدل sheet من تحت ──────────────────────────── */
+@media (min-width: 768px) {
+  .embOverlay { align-items: center; padding: 20px; }
+  .embSheet {
+    max-width: 480px;
+    border-radius: 16px;
+    max-height: 86vh;
+    animation: embFadeIn .18s ease-out;
+  }
+  .embSheetGrabber { display: none; }
+  @keyframes embFadeIn { from { opacity: 0; transform: scale(.98); } to { opacity: 1; transform: scale(1); } }
+}
+
+/* ── سطر التطريز في السلة والدفع ──────────────────────────────────────── */
+.embCartLine {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #475569;
+  line-height: 1.6;
+}
+.embCartThumb {
+  width: 24px;
+  height: 24px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid #e2e8f0;
+  flex-shrink: 0;
+}

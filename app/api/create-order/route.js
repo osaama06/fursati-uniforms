@@ -14,6 +14,7 @@ import { normalizeSaPhone, isValidSaPhone } from '@/lib/normalizeSaPhone';
 import { normalizeShortNationalAddress, isValidShortNationalAddress } from '@/lib/shortNationalAddress';
 import { createGuestTrackToken, GUEST_TOKEN_META_KEY } from '@/lib/guestOrderToken';
 import { FREE_SHIPPING_THRESHOLD, SHIPPING_FEE as SHIPPING_FLAT } from '@/lib/shipping';
+import { isEmbroideryEnabled, priceEmbroidery } from '@/lib/embroidery';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -159,6 +160,29 @@ function priceCustomFields(defs, submitted, productName) {
   return { extra, meta };
 }
 
+/**
+ * سعر التطريز وميتاه — من lib/embroidery، لا من المتصفح.
+ *
+ * `product` لازم يكون **المنتج الأب** لأن حقل ACF محفوظ عليه والـ variation
+ * ما ترثه في REST. buildLineItems تجلب الأب دائماً فالشرط متحقق.
+ */
+function priceEmbroideryLine(product, submitted) {
+  const hasEmbroidery =
+    submitted && typeof submitted === 'object' && String(submitted.type ?? '').trim() !== '';
+  if (!hasEmbroidery) return { extra: 0, meta: [] };
+
+  if (!isEmbroideryEnabled(product)) {
+    throw new OrderError(`التطريز غير متاح لـ"${product.name}" — احذفه من السلة وأضف المنتج من جديد`);
+  }
+
+  try {
+    return priceEmbroidery(submitted, { cloudName: process.env.CLOUDINARY_CLOUD_NAME });
+  } catch (err) {
+    // رسائل lib/embroidery عربية وجاهزة للعرض للعميل
+    throw new OrderError(`التطريز في "${product.name}": ${err.message}`);
+  }
+}
+
 // ─── بناء line_items بأسعار السيرفر ──────────────────────────────────────────
 async function buildLineItems(cartItems) {
   const productCache = new Map();
@@ -264,7 +288,10 @@ async function buildLineItems(cartItems) {
     const defs = parseCustomFieldDefs(product);
     const { extra, meta } = priceCustomFields(defs, item.customFields, product.name);
 
-    const unitPrice = round2(basePrice + extra);
+    const { extra: embExtra, meta: embMeta } = priceEmbroideryLine(product, item.embroidery);
+
+    // سعر التطريز للقطعة — يدخل في unitPrice فيُضرب في الكمية مثل بقية الإضافات
+    const unitPrice = round2(basePrice + extra + embExtra);
     const lineTotal = round2(unitPrice * quantity);
     subtotal = round2(subtotal + lineTotal);
 
@@ -274,7 +301,7 @@ async function buildLineItems(cartItems) {
       quantity,
       subtotal: lineTotal.toFixed(2),
       total: lineTotal.toFixed(2),
-      meta_data: [...attrMeta, ...meta],
+      meta_data: [...attrMeta, ...meta, ...embMeta],
     });
   }
 

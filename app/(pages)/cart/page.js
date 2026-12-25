@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useCart, cartLineKey } from '../../context/CartContext';
 import { calcCouponDiscount } from '@/lib/coupon';
+import EmbroideryCartLine from '@/app/_components/Embroidery/EmbroideryCartLine';
 import Image from 'next/image';
 import Link from 'next/link';
 import ReusableButton from '../../_button/page';
@@ -119,6 +120,8 @@ const Cart = () => {
                         })}
                       </div>
                     )}
+
+                    <EmbroideryCartLine embroidery={item.embroidery} />
 
                     <div className={styles.priceText}>
                       {hasOld && (
