@@ -9,6 +9,7 @@ import { isValidShortNationalAddress, normalizeShortNationalAddress } from '@/li
 import { normalizeSaPhone, isValidSaPhone } from '@/lib/normalizeSaPhone';
 import { FREE_SHIPPING_THRESHOLD, SHIPPING_FEE as SHIPPING_COST } from '@/lib/shipping';
 import { calcCouponDiscount } from '@/lib/coupon';
+import EmbroideryCartLine from '@/app/_components/Embroidery/EmbroideryCartLine';
 import Link from 'next/link';
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -710,6 +711,7 @@ export default function CheckoutClient({ user = null }) {
                           })}
                         </div>
                       )}
+                      <EmbroideryCartLine embroidery={item.embroidery} />
                     </div>
                     <span className={styles.itemPrice}>
                       {(item.price * item.quantity).toFixed(2)} {item.currency}

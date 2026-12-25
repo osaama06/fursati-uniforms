@@ -18,6 +18,9 @@ export const cartLineKey = (item) =>
     item?.id,
     JSON.stringify(item?.selectedAttributes || {}),
     JSON.stringify(item?.customFields || {}),
+    // التطريز يُضاف للمفتاح فقط إن وُجد — عنصر بلا تطريز يحتفظ بمفتاحه القديم
+    // حرفياً، فالسلال المحفوظة عند العملاء ما تنكسر ولا تنقسم سطورها.
+    ...(item?.embroidery ? [JSON.stringify(item.embroidery)] : []),
   ].join('|');
 
 // مفاتيح localStorage — منفصلة عن 'cart' عشان السلال القديمة تشتغل بلا ترحيل
@@ -99,6 +102,8 @@ export const CartProvider = ({ children }) => {
       // نحفظ الـ attributes والـ custom fields كما هي
       selectedAttributes: product.selectedAttributes || {},
       customFields: product.customFields || {},
+      // التطريز — حقل اختياري، ما نضيفه إلا إن وُجد (شوف cartLineKey فوق)
+      ...(product.embroidery ? { embroidery: product.embroidery } : {}),
     };
 
     setCartItems((prev) => {

@@ -16,6 +16,7 @@ import { useCart, cartLineKey } from '@/app/context/CartContext';
 import { useCartDrawer } from '@/app/context/CartDrawerContext';
 import { FREE_SHIPPING_THRESHOLD } from '@/lib/shipping';
 import { calcCouponDiscount } from '@/lib/coupon';
+import EmbroideryCartLine from '@/app/_components/Embroidery/EmbroideryCartLine';
 import '@/styles/components/CartDrawer.css';
 
 const CURRENCY = 'ر.س';
@@ -218,6 +219,8 @@ export default function CartDrawer({ closing, onClose }) {
                           })}
                         </ul>
                       )}
+
+                      <EmbroideryCartLine embroidery={item.embroidery} />
 
                       <div className="cd-qty" role="group" aria-label="الكمية">
                         <button

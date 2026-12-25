@@ -1,5 +1,5 @@
 'use client';
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useCart } from "@/app/context/CartContext";
 import { useCartDrawer } from "@/app/context/CartDrawerContext";
 import { useReviews } from "@/app/hooks/reviews";
@@ -22,8 +22,11 @@ import {
   buildAvailability,
 } from '@/lib/variationOptions';
 import ColorSwatches from '@/app/_components/ColorSwatches';
+import EmbroiderySection from '@/app/_components/Embroidery/EmbroiderySection';
+import { isEmbroideryEnabled, EMBROIDERY_PRICE } from '@/lib/embroidery';
 import { FREE_SHIPPING_THRESHOLD, SHIPPING_FEE } from '@/lib/shipping';
 import '@/styles/pages/ProductPage.css';
+import '@/styles/components/Embroidery.css';
 
 // نفس الأيقونات والمسارات المستخدمة في الفوتر (app/_components/footer/page.js)
 const PAYMENT_ICONS = [
@@ -251,6 +254,8 @@ export default function ProductContent({ product, variations = [] }) {
   const [zoomPosition, setZoomPosition] = useState({ x: 50, y: 50 });
   const [lensPosition, setLensPosition] = useState({ x: 0, y: 0 });
   const [customFieldValues, setCustomFieldValues] = useState({});
+  const [embroidery, setEmbroidery] = useState(null);
+  const [embroideryUploading, setEmbroideryUploading] = useState(false);
 
   const {
     reviews,
@@ -277,9 +282,15 @@ export default function ProductContent({ product, variations = [] }) {
 
   // نفس الحساب اللي تستخدمه نافذة الشراء السريع — مصدر واحد
   const extraPrice = useMemo(
-    () => calcExtraPrice(customFields, customFieldValues),
-    [customFields, customFieldValues]
+    () => calcExtraPrice(customFields, customFieldValues) + (embroidery ? EMBROIDERY_PRICE : 0),
+    [customFields, customFieldValues, embroidery]
   );
+
+  // التفعيل على المنتج الأب — حقل ACF محفوظ عليه، والـ variation ما ترثه
+  const embroideryEnabled = useMemo(() => isEmbroideryEnabled(product), [product]);
+
+  // مرجع ثابت: المكوّن يستخدمه داخل useEffect
+  const handleEmbroideryUploading = useCallback((busy) => setEmbroideryUploading(busy), []);
 
   // ─── Variation Attributes (includes color if it's a variation) ───────────
   // المنطق في lib/variationOptions — نفس المصدر اللي تستخدمه نافذة الشراء
@@ -355,6 +366,7 @@ useEffect(() => {
     setQuantity(1);
     setShowAttributeError(false);
     setCustomFieldValues({});
+    setEmbroidery(null);
 
     const defaults = product?.default_attributes;
 
@@ -529,6 +541,10 @@ useEffect(() => {
 
   const handleAddToCart = () => {
     setShowAttributeError(false);
+    if (embroideryUploading) {
+      toast.error('انتظر حتى ينتهي رفع صورة التطريز');
+      return;
+    }
     if (variationAttributes.length > 0) {
       const missingAttribute = variationAttributes.find((attr) => !selectedAttributes[attr.key]);
       if (missingAttribute) {
@@ -553,6 +569,8 @@ useEffect(() => {
       selectedAttributes,
       customFields,
       customFieldValues,
+      // ما نرسل تطريزاً لمنتج غير مفعّل — السيرفر يرفضه أصلاً
+      embroidery: embroideryEnabled ? embroidery : null,
     });
 
     for (let i = 0; i < quantity; i++) addToCart(itemPayload);
@@ -903,6 +921,15 @@ useEffect(() => {
 
           
 
+          {/* ── التطريز — يظهر فقط للمنتجات المفعّل عليها حقل ACF ── */}
+          {embroideryEnabled && (
+            <EmbroiderySection
+              value={embroidery}
+              onChange={setEmbroidery}
+              onUploadingChange={handleEmbroideryUploading}
+            />
+          )}
+
           {/* ── Custom Fields ── */}
           {customFields.length > 0 && (
             <div className="customFieldsSection">
@@ -1091,8 +1118,13 @@ useEffect(() => {
                 </button>
               </div>
             </div>
-            <button onClick={handleAddToCart} className="mobileAddToCartBtn" type="button">
-              <FiShoppingCart /> أضف إلى السلة
+            <button
+              onClick={handleAddToCart}
+              className="mobileAddToCartBtn"
+              type="button"
+              disabled={embroideryUploading}
+            >
+              <FiShoppingCart /> {embroideryUploading ? 'جاري رفع الصورة…' : 'أضف إلى السلة'}
             </button>
           </div>
         </div>
@@ -1127,8 +1159,13 @@ useEffect(() => {
             </div>
           </div>
           <div className="buyBoxActions">
-            <button onClick={handleAddToCart} className="buyBoxAddToCart" type="button">
-              <FiShoppingCart /> أضف إلى السلة
+            <button
+              onClick={handleAddToCart}
+              className="buyBoxAddToCart"
+              type="button"
+              disabled={embroideryUploading}
+            >
+              <FiShoppingCart /> {embroideryUploading ? 'جاري رفع الصورة…' : 'أضف إلى السلة'}
             </button>
           </div>
           <PurchaseTrustInfo />
