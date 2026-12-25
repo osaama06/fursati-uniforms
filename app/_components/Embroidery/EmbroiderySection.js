@@ -42,9 +42,9 @@ const EN_FONT = 12.6;
 
 // خطوط الأساس داخل كتلة الكتابة، ثم ارتفاع الكتلة والعلامة منها
 const AR_BASE = 15;
-const EN_BASE = 28;
-const SUB_BASE = 38;
-const TEXT_H = 42;
+const EN_BASE = 30;
+const SUB_BASE = 40;
+const TEXT_H = 44;
 const MARK = Math.round(TEXT_H * 1.8);  // نفس نسبة المرجع: العلامة ≈ 1.8× ارتفاع الكتابة
 const GAP = 10;
 const VIEW_W = TEXT_W + GAP + MARK;
