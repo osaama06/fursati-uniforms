@@ -154,8 +154,14 @@ export default function CheckoutClient({ user = null }) {
           description: pendingPayment.description,
           publishable_api_key: publishableKey,
           callback_url: `${window.location.origin}/api/payments/moyasar/callback?order_id=${pendingPayment.orderId}`,
-          methods: ['creditcard'],
+          methods: ['applepay', 'creditcard'],
           supported_networks: ['mada', 'visa', 'mastercard'],
+          // المكتبة تخفي زر أبل باي تلقائياً على الأجهزة اللي ما تدعمه
+          apple_pay: {
+            country: 'SA',
+            label: 'فرصتي',
+            validate_merchant_url: 'https://api.moyasar.com/v1/applepay/initiate',
+          },
           language: 'ar',
           metadata: { order_id: String(pendingPayment.orderId) },
         });
@@ -444,7 +450,7 @@ export default function CheckoutClient({ user = null }) {
         {pendingPayment ? (
           /* ── نموذج الدفع بالبطاقة ── */
           <div className={styles.checkoutFormSection}>
-            <h2 className={styles.sectionTitle}>💳 الدفع بالبطاقة</h2>
+            <h2 className={styles.sectionTitle}>💳 الدفع الإلكتروني</h2>
 
             <div style={{
               background: '#f0f4ff', border: '1px solid #c3d4f7', borderRadius: '12px',
@@ -597,7 +603,7 @@ export default function CheckoutClient({ user = null }) {
                         الدفع بالبطاقة
                       </div>
                       <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-                        مدى / فيزا / ماستركارد
+                        مدى / فيزا / ماستركارد / أبل باي
                       </div>
                     </div>
                   </label>
