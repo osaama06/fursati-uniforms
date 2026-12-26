@@ -159,7 +159,8 @@ export default function CheckoutClient({ user = null }) {
           // المكتبة تخفي زر أبل باي تلقائياً على الأجهزة اللي ما تدعمه
           apple_pay: {
             country: 'SA',
-            label: 'فرصتي',
+            // ASCII فقط — ميسر يرفض العربي بـ 400 والورقة تنغلق فوراً بلا رسالة
+            label: 'Fursati Uniforms',
             validate_merchant_url: 'https://api.moyasar.com/v1/applepay/initiate',
           },
           language: 'ar',
